@@ -22,7 +22,7 @@ import type { UseCase } from "../../types/usecase.js";
 import { createObjectId, type ObjectId } from "../../value-objects/object-id.js";
 import { applyAuthorPlan, evaluatePlanChange } from "./agenda-plan-change.js";
 import { parsePhotoReferences } from "../../entities/post-photo.js";
-import { planPostPhotos, registerPostPhotos, signPhotos, verifyOptionalPhotoUploads, type PostPhotoView } from "./manage-post-photos.js";
+import { planPostPhotos, registerPostPhotos, signPhotosWhenPossible, verifyOptionalPhotoUploads, type PostPhotoView } from "./manage-post-photos.js";
 import { emitToMembers, type MemberNotification } from "./notification-emission.js";
 
 export interface TripPostPayload { tripId: ObjectId; authenticatedUserId: ObjectId }
@@ -595,10 +595,11 @@ export const listTripPosts: UseCase<ListDependencies, TripPostPayload, TripPostC
     });
     if (!found.ok) return found;
     const withCover = found.value.filter((entry): entry is typeof entry & { cover: PostPhoto } => entry.cover !== undefined);
-    const signed = storage === undefined ? ok([] as PostPhotoView[])
-      : await signPhotos(storage, now ?? (() => new Date()), withCover.map((entry) => entry.cover));
-    if (!signed.ok) return signed;
-    const views = new Map(signed.value.map((view) => [view.id, view] as const));
+    // Una firma que falla deja ese recuerdo con `cover: null` (lo mismo que sin storage) y el resto del listado se sirve igual: un S3 que no
+    // firma no puede dejar el diario entero, ni sus contadores, en pantalla de error.
+    const signed = storage === undefined ? [] as PostPhotoView[]
+      : await signPhotosWhenPossible(storage, now ?? (() => new Date()), withCover.map((entry) => entry.cover));
+    const views = new Map(signed.map((view) => [view.id, view] as const));
     return ok(found.value.map(({ post, cover, counts }) => {
       const view = cover === undefined ? undefined : views.get(cover.id);
       return { ...post, ...counts,

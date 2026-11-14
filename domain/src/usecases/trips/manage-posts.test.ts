@@ -445,6 +445,18 @@ describe("Trip post use cases", () => {
       expect(downloads).toEqual([]);
     });
 
+    it("degrades a cover whose signature fails to null and serves the rest of the listing", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(11), createdAt: new Date("2026-10-05T00:00:00Z") })];
+      photoRecords = [photo(1, id(10), 1), photo(3, id(11), 1)];
+      likeCounts[id(10)] = 4; commentCounts[id(11)] = 2;
+      storage.createDownloadTarget = async (input) => { downloads.push(input); return input.objectKey === photo(3, id(11), 1).s3Key
+        ? domain.err(new domain.UnknownError("storage is down")) : domain.ok({ downloadUrl: `https://s3.test/get/${input.objectKey}` }); };
+      const cards = await listed();
+      expect(cards.map((p) => [p.id, p.cover?.url ?? null, p.photoCount, p.likeCount, p.commentCount])).toEqual([
+        [id(11), null, 1, 0, 2], [id(10), `https://s3.test/get/${photo(1, id(10), 1).s3Key}`, 1, 4, 0]]);
+      expect(downloads.map(({ objectKey }) => objectKey)).toEqual([photo(3, id(11), 1).s3Key, photo(1, id(10), 1).s3Key]);
+    });
+
     it("ignores photos and chains of another Trip", async () => {
       records = [seedPost({ id: id(10) }), seedPost({ id: id(14), tripId: id(99), parentPostId: id(10) })];
       photoRecords = [{ ...photo(1, id(10), 1), tripId: id(99) }];

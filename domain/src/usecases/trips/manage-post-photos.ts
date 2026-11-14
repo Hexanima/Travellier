@@ -122,6 +122,22 @@ export const signPhotos = async (storage: ObjectStoragePort, now: () => Date, ph
   return ok(views);
 };
 
+/**
+ * Like `signPhotos`, but a photo the storage cannot sign is left out instead of failing the whole read: the caller serves that photo as
+ * missing (the same answer as a read without object storage) and the rest of the response is unaffected.
+ */
+export const signPhotosWhenPossible = async (storage: ObjectStoragePort, now: () => Date, photos: readonly PostPhoto[]): Promise<PostPhotoView[]> => {
+  const expiresAt = new Date(now().getTime() + PHOTO_DOWNLOAD_EXPIRES_SECONDS * 1000);
+  const views: PostPhotoView[] = [];
+  for (const photo of photos) {
+    const target = await storage.createDownloadTarget({ objectKey: photo.s3Key, expiresInSeconds: PHOTO_DOWNLOAD_EXPIRES_SECONDS });
+    if (!target.ok) continue;
+    views.push({ id: photo.id, postId: photo.postId, order: photo.order, uploadedAt: photo.uploadedAt, uploaderId: photo.uploaderId,
+      url: target.value.downloadUrl, expiresAt });
+  }
+  return views;
+};
+
 /** Photos of a post with short-lived signed GET URLs; only current members of the Trip (former members get 404). */
 export const getTripPostPhotos: UseCase<ReadDependencies, PostPhotoPayload, PostPhotoView[], TaggedError> = {
   execute: async ({ posts, storage, now }, payload) => {
