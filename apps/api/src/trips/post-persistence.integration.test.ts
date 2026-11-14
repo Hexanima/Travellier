@@ -126,7 +126,9 @@ describe("post persistence and transactions", () => {
   it("GET uses a snapshot without changing Trip revision or content", async () => {
     const { post } = await create(); const before = await f.snapshot();
     expect(await f.api.getPost!({ ...f.context(), postId: post.id })).toEqual({ ok: true, value: post });
-    expect(await f.api.listPosts!(f.context())).toEqual({ ok: true, value: [post] });
+    // The listing answers the card of the memory: the post with its counters and an empty cover (no storage in this suite).
+    expect(await f.api.listPosts!(f.context())).toEqual({ ok: true, value: [{ ...post, likeCount: 0, commentCount: 0,
+      descendantCount: 0, photoCount: 0, rootActivity: null, cover: null }] });
     expect(await f.snapshot()).toEqual(before);
   });
 
