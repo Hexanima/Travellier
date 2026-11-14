@@ -256,3 +256,84 @@ describe("recuerdos: invariantes", () => {
     }
   });
 });
+
+describe("recuerdos: tarjeta del diario (T155)", () => {
+  it("la tarjeta es surface con 16px internos, radio de tarjeta y no desborda", () => {
+    const card = ruleBody(".memories-list > .memory-card");
+    expect(card).toContain("position: relative");
+    expect(card).toContain("padding: 16px");
+    expect(card).toContain("border: 1px solid var(--ui-color-border)");
+    expect(card).toContain("border-radius: var(--ui-radius-card)");
+    expect(card).toContain("background: var(--ui-color-surface)");
+    expect(card).toContain("min-width: 0");
+    expect(card).toContain("overflow: hidden");
+    expect(ruleBody(".itinerary-posts.memories-list")).toContain("gap: 12px");
+  });
+  it("el chip de actividad es chico, atenuado y de una linea", () => {
+    const chip = ruleBody(".memory-card__activity");
+    expect(chip).toContain("font-size: .75rem");
+    expect(chip).toContain("line-height: 1.125rem");
+    expect(chip).toContain("color: var(--ui-color-muted)");
+    expect(chip).toContain("overflow: hidden");
+    expect(chip).toContain("text-overflow: ellipsis");
+    expect(chip).toContain("white-space: nowrap");
+  });
+  it("la portada mide 240px y llega al borde horizontal de la tarjeta, igual que la fallida", () => {
+    expect(ruleBody(".memory-card__cover")).toContain("margin-inline: -16px");
+    const img = ruleBody(".memory-card__cover img");
+    expect(img).toContain("width: 100%");
+    expect(img).toContain("height: 240px");
+    expect(img).toContain("object-fit: cover");
+    expect(img).toContain("background: var(--ui-color-soft)");
+    const failed = ruleBody(".memory-card__failed");
+    expect(failed).toContain("height: 240px");
+    expect(failed).toContain("margin-inline: -16px");
+    expect(failed).toContain("background: var(--ui-color-soft)");
+    expect(failed).toContain("color: var(--ui-color-muted)");
+  });
+  it("la descripcion se recorta en dos lineas por CSS y el degradado es decorativo", () => {
+    const text = ruleBody(".memory-card__text");
+    expect(text).toContain("display: -webkit-box");
+    expect(text).toContain("-webkit-box-orient: vertical");
+    expect(text).toContain("-webkit-line-clamp: 2");
+    expect(text).toContain("overflow: hidden");
+    expect(text).toContain("line-height: 1.5rem");
+    const excerpt = ruleBody(".memory-card__excerpt");
+    expect(excerpt).toContain("position: relative");
+    // Dos lineas reservadas: el degradado solo difumina texto cuando hay una segunda linea escrita.
+    expect(excerpt).toContain("min-height: 3rem");
+    const fade = ruleBody(".memory-card__fade");
+    expect(fade).toContain("position: absolute");
+    expect(fade).toContain("pointer-events: none");
+    expect(fade).toContain("linear-gradient(to bottom, transparent, var(--ui-color-surface))");
+  });
+  it("el enlace del extracto no rompe el recorte y cubre la tarjeta entera; Editar queda por encima", () => {
+    const inside = ruleBody(".memories-list .memory-card__text a");
+    expect(inside).toContain("display: inline");
+    expect(inside).toContain("min-height: 0");
+    const link = ruleBody(".memory-card__link");
+    expect(link).toContain("color: inherit");
+    expect(link).toContain("text-decoration: none");
+    const overlay = ruleBody(".memory-card__link::after");
+    expect(overlay).toContain("position: absolute");
+    expect(overlay).toContain("inset: 0");
+    const edit = ruleBody(".memory-card .trips-settings-link");
+    expect(edit).toContain("position: relative");
+    expect(edit).toContain("z-index: 1");
+    focus(ruleBody(".memory-card__link:focus-visible"));
+  });
+  it("fecha y contadores comparten la fila final, atenuados y envolviendo en pantallas angostas", () => {
+    const meta = ruleBody(".memory-card__meta");
+    expect(meta).toContain("display: flex");
+    expect(meta).toContain("flex-wrap: wrap");
+    expect(meta).toContain("gap: 12px");
+    expect(meta).toContain("min-width: 0");
+    const counters = ruleBody(".memory-card__counters");
+    expect(counters).toContain("display: flex");
+    expect(counters).toContain("flex-wrap: wrap");
+    expect(counters).toContain("gap: 12px");
+    const counter = ruleBody(".memory-card__counter");
+    expect(counter).toContain("color: var(--ui-color-muted)");
+    expect(counter).toContain("font-size: .75rem");
+  });
+});

@@ -289,3 +289,26 @@
   .memory-fab { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
   .activity-memories__list img, .activity-memories__failed { width: 56px; height: 56px; }
 }
+
+/* Tarjeta de recuerdo del diario (T155): superficie con 16px internos, radio de tarjeta, foto al borde horizontal y fila final de fecha y contadores. */
+.itinerary-posts.memories-list { gap: 12px; }
+.memories-list > .memory-card { position: relative; display: grid; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-card); background: var(--ui-color-surface); overflow: hidden; }
+.memory-card__activity { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+.memory-card__cover { display: block; min-width: 0; margin-inline: -16px; }
+.memory-card__cover img { display: block; width: 100%; height: 240px; object-fit: cover; background: var(--ui-color-soft); }
+.memory-card__failed { display: grid; place-items: center; box-sizing: border-box; height: 240px; padding: 8px; margin-inline: -16px; background: var(--ui-color-soft); color: var(--ui-color-muted); font-size: .875rem; line-height: 1.25rem; text-align: center; }
+/* Reserva las dos lineas del recorte: asi el degradado cae sobre el espacio vacio de un texto corto y solo difumina cuando el texto sigue. */
+.memory-card__excerpt { position: relative; display: block; min-width: 0; min-height: 3rem; }
+.memory-card__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; margin: 0; line-height: 1.5rem; overflow: hidden; overflow-wrap: anywhere; }
+.memories-list .memory-card__text a { display: inline; min-height: 0; }
+/* Decorativo: insinúa que el texto sigue y deja pasar la pulsación al enlace de la tarjeta. */
+.memory-card__fade { position: absolute; inset-inline: 0; bottom: 0; height: 1.5rem; background: linear-gradient(to bottom, transparent, var(--ui-color-surface)); pointer-events: none; }
+.memory-card__link { color: inherit; text-decoration: none; }
+/* La tarjeta entera lleva al detalle; «Editar» queda por encima de esa capa, fuera del enlace. */
+.memory-card__link::after { content: ""; position: absolute; inset: 0; }
+.memory-card__link:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.memory-card .trips-settings-link { position: relative; z-index: 1; justify-self: start; }
+.memory-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.memory-card__meta .itinerary-secondary { margin: 0; }
+.memory-card__counters { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.memory-card__counter { color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
