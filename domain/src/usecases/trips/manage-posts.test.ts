@@ -274,7 +274,7 @@ describe("Trip post use cases", () => {
       expect(domain.getTripPostChain).toBeDefined();
       const result = await domain.getTripPostChain.execute(dependencies(), { ...context, postId: a });
       expect(result).toEqual(domain.ok({ post: records[1],
-        parent: { id: root, authorId: actor, createdAt, description: "Recuerdo" },
+        parent: { id: root, authorId: actor, createdAt, description: "Recuerdo", thumbnail: null },
         children: [{ id: d, authorId: actor, createdAt: new Date("2026-10-04T12:00:09Z"), description: "rama" },
           { id: b, authorId: actor, createdAt: new Date("2026-10-04T12:00:02Z"), description: "Recuerdo" }],
         rootActivityId: links.activityId }));
@@ -284,6 +284,34 @@ describe("Trip post use cases", () => {
       records = [seedPost()];
       expect(await domain.getTripPostChain.execute(dependencies(), { ...context, postId }))
         .toEqual(domain.ok({ post: seedPost(), parent: null, children: [], rootActivityId: null }));
+    });
+
+    it("adds the first photo of the parent as a signed thumbnail, and null when it cannot be signed", async () => {
+      records = chain();
+      const first: PostPhoto = { id: id(310), postId: root, tripId, uploaderId: actor, s3Key: "trips/photos/root-1.jpg", order: 1, uploadedAt: createdAt };
+      photoRecords = [{ ...first, id: id(311), order: 2, s3Key: "trips/photos/root-2.jpg" }, first];
+      const downloads: string[] = [];
+      const storage: domain.ObjectStoragePort = {
+        createUploadTarget: async () => domain.err(new domain.UnknownError("unused")),
+        headObject: async () => domain.err(new domain.UnknownError("unused")),
+        createDownloadTarget: async (input) => { downloads.push(input.objectKey); return domain.ok({ downloadUrl: `https://s3.test/get/${input.objectKey}` }); },
+      };
+      const expiresAt = new Date(createdAt.getTime() + domain.PHOTO_DOWNLOAD_EXPIRES_SECONDS * 1000);
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage }, { ...context, postId: a })).toMatchObject({ ok: true,
+        value: { parent: { id: root, description: "Recuerdo", thumbnail: { id: id(310), order: 1, url: "https://s3.test/get/trips/photos/root-1.jpg", expiresAt } } } });
+      // Solo la primera foto del padre: una por detalle, nunca la galeria entera.
+      expect(downloads).toEqual(["trips/photos/root-1.jpg"]);
+      const failing = { ...storage, createDownloadTarget: async () => domain.err(new domain.UnknownError("storage is down")) };
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage: failing }, { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      // Sin storage el detalle responde igual, sin miniatura.
+      expect(await domain.getTripPostChain.execute(dependencies(), { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      // El padre sin fotos tampoco firma nada.
+      photoRecords = [];
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage }, { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      expect(downloads).toEqual(["trips/photos/root-1.jpg"]);
     });
 
     it("resolves the root through a branch and tolerates a corrupt cycle with a null root", async () => {

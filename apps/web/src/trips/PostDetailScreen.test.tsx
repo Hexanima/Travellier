@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PostDetailScreen } from "./PostDetailScreen.js";
 import { MemoriesLayout } from "./TripMemoriesScreen.js";
 import { itineraryId } from "./itinerary-test-fixture.js";
-import type { PostDetail, PostResponse, PostSummary } from "./trip-post-api.js";
+import type { ParentPostSummary, PostDetail, PostResponse, PostSummary } from "./trip-post-api.js";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const roots: ReturnType<typeof createRoot>[] = [];
@@ -17,6 +17,8 @@ const base = `/trips/${tripId}/memories`;
 const post = (n: number, extra: Partial<PostResponse> = {}): PostResponse => ({ id: itineraryId(n), tripId, authorId: itineraryId(20), description: `Recuerdo ${n}`,
   mapsUrl: null, activityId: null, parentPostId: null, transportId: null, createdAt: "2026-01-02T15:30:00.000Z", ...extra });
 const summary = (n: number, extra: Partial<PostSummary> = {}): PostSummary => ({ id: itineraryId(n), authorId: itineraryId(20), createdAt: "2026-01-01T15:30:00.000Z", description: `Resumen ${n}`, ...extra });
+/** El padre del detalle llega con su miniatura (null cuando el servidor no la tiene o no pudo firmarla). */
+const parentOf = (n: number, extra: Partial<ParentPostSummary> = {}): ParentPostSummary => ({ ...summary(n), thumbnail: null, ...extra });
 const detail = (n: number, extra: Partial<PostDetail> & { postExtra?: Partial<PostResponse> } = {}): PostDetail => ({ post: post(n, extra.postExtra), parent: extra.parent ?? null,
   children: extra.children ?? [], rootActivityId: extra.rootActivityId ?? null });
 const ok = (value: PostDetail) => ({ ok: true, value });
@@ -117,7 +119,7 @@ describe("PostDetailScreen content", () => {
     expect(byText(without.container, "a", "Ver transporte")).toBeUndefined();
   });
   it("shows the immediate parent and the direct children as links to their detail, and nothing else", async () => {
-    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: summary(3), children: [summary(7), summary(6, { description: null })] })));
+    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: parentOf(3), children: [summary(7), summary(6, { description: null })] })));
     const { container } = await open(get);
     const previous = section(container, "Recuerdo anterior");
     expect(previous?.querySelectorAll("a")).toHaveLength(1);
@@ -130,18 +132,42 @@ describe("PostDetailScreen content", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
   it("shows the parent as one compact row with the same link, origin and no list, and keeps continuations and comments in separate panels", async () => {
-    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: summary(3), children: [summary(7)] })));
+    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: parentOf(3), children: [summary(7)] })));
     const { container } = await open(get, 5, { origin: { path: `${base}`, label: "diario" } });
     const previous = section(container, "Recuerdo anterior");
     expect(previous?.querySelector("ul, ol, li")).toBeNull();
     const rows = previous?.querySelectorAll(".memory-parent a") ?? [];
     expect(rows).toHaveLength(1);
     expect(rows[0]!.getAttribute("href")).toBe(href(3));
-    expect(rows[0]!.textContent).toBe("Resumen 3");
+    expect(rows[0]!.textContent).toContain("Resumen 3");
     expect(previous?.querySelector(".memory-parent")?.textContent).toMatch(/Publicado .*2026/);
     await click(rows[0]);
     expect(last().pathname).toBe(href(3));
     expect(last().state).toEqual({ origin: { path: `${base}`, label: "diario" } });
+  });
+  it("muestra la minitarjeta del recuerdo del que viene (autor, texto y miniatura) como enlace al padre inmediato", async () => {
+    const thumbnail = { id: itineraryId(30), order: 0, url: "https://fotos.example/parent.jpg?sig=1", expiresAt: "2026-01-02T16:00:00.000Z" };
+    const members = vi.fn().mockResolvedValue(ok2({ currentUserId: itineraryId(21),
+      members: [{ userId: itineraryId(20), name: "Ana", role: "participant" }, { userId: itineraryId(21), name: "Beto", role: "admin" }] }));
+    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: parentOf(3, { thumbnail }) })));
+    const { container } = await open(get, 5, undefined, extras({ members }));
+    const mini = section(container, "Recuerdo anterior")!.querySelector(".memory-parent-card")!;
+    expect(mini.querySelector(".memory-parent-card__author")?.textContent).toBe("Ana");
+    expect(mini.querySelector(".memory-parent-card__text")?.textContent).toBe("Resumen 3");
+    expect(mini.querySelector("img")?.getAttribute("src")).toBe(thumbnail.url);
+    expect(mini.querySelector("img")?.getAttribute("alt")).toBe("");
+    // Aca si es tocable: lleva al padre inmediato, no a la raiz de la cadena.
+    const link = mini.closest("a")!;
+    expect(link.getAttribute("href")).toBe(href(3));
+    await click(link);
+    expect(last().pathname).toBe(href(3));
+  });
+  it("sin miniatura del padre muestra la minitarjeta sin imagen", async () => {
+    const get = vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { parentPostId: itineraryId(3) }, parent: parentOf(3) })));
+    const { container } = await open(get);
+    const mini = section(container, "Recuerdo anterior")!.querySelector(".memory-parent-card")!;
+    expect(mini.querySelector("img")).toBeNull();
+    expect(mini.querySelector(".memory-parent-card__text")?.textContent).toBe("Resumen 3");
   });
   it("keeps continuations and comments in separate tab panels", async () => {
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5, { children: [summary(7)] }))));
@@ -268,7 +294,7 @@ const field = (container: HTMLElement) => container.querySelector('[name="commen
 const tab = (container: HTMLElement, name: string) => Array.from(container.querySelectorAll('[role="tab"]')).find((item) => item.textContent === name) as HTMLElement;
 const key = async (element: Element, name: string) => act(async () => { element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
 const chain = () => vi.fn().mockImplementation(async (_trip: string, id: string) => id === itineraryId(5)
-  ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: summary(5) })));
+  ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: parentOf(5) })));
 const mine = (n: number, text: string) => ({ id: itineraryId(n), tripId, postId: itineraryId(5), authorId: itineraryId(20), text, createdAt: "2026-01-02T16:00:00.000Z", authorIsFormerMember: false });
 
 describe("PostDetailScreen comments and likes", () => {
@@ -512,7 +538,7 @@ describe("PostDetailScreen navigation", () => {
   it("walks parent to child and back one level, keeping the root origin", async () => {
     const root = { path: `/trips/${tripId}/itinerary`, label: "itinerario" };
     const get = vi.fn().mockImplementation(async (_trip: string, id: string) => id === itineraryId(5)
-      ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: summary(5) })));
+      ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: parentOf(5) })));
     const { container } = await render(get, [{ pathname: `/trips/${tripId}/itinerary` }, { pathname: href(5), state: { origin: root } }]);
     await click(container.querySelector(`a[href="${href(7)}"]`));
     expect(last().pathname).toBe(href(7));
@@ -706,7 +732,7 @@ describe("PostDetailScreen delete (T128)", () => {
   it("deleting a continuation goes back to its parent when it was opened from it", async () => {
     const remove = vi.fn().mockResolvedValue({ ok: true, value: undefined });
     const getChain = vi.fn().mockImplementation(async (_trip: string, id: string) => id === itineraryId(5)
-      ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: summary(5) })));
+      ? ok(detail(5, { children: [summary(7)] })) : ok(detail(7, { postExtra: { parentPostId: itineraryId(5) }, parent: parentOf(5) })));
     const { container } = await render(getChain, [{ pathname: `/trips/${tripId}/itinerary` }, { pathname: href(5), state: { origin: { path: `/trips/${tripId}/itinerary`, label: "itinerario" } } }], 1, withRemove(remove));
     await click(container.querySelector(`a[href="${href(7)}"]`));
     await click(deleteButton(container));

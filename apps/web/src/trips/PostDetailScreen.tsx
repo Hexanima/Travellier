@@ -13,8 +13,9 @@ import type { TripMembersApi } from "./trip-members-api.js";
 import type { PostDetail, PostSummary, TripPostApi } from "./trip-post-api.js";
 import type { TripPhotoApi } from "./trip-photo-api.js";
 import { useLikes } from "./use-likes.js";
-import { loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
+import { authorLabel, loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { canDeleteContent, canEditContent } from "./authorship.js";
+import { MemoryParentCard } from "./MemoryParentCard.js";
 import "./itinerary.css";
 
 export type PostDetailScreenProps = { posts: Pick<TripPostApi, "get" | "remove">; members: Pick<TripMembersApi, "list">; comments: TripCommentApi;
@@ -139,6 +140,8 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
     void loadPeople(members, tripId).then((loaded) => { if (!cancelled) setPeople(loaded); });
     return () => { cancelled = true; };
   }, [members, tripId]);
+  // La miniatura del padre que no carga: la minitarjeta se queda con autor y texto, sin imagen rota.
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<{ text: string; login?: boolean }>();
@@ -230,7 +233,11 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
     {parent || post.parentPostId ? <section className="activity-detail" aria-labelledby="memory-previous-title">
       <h2 id="memory-previous-title">Recuerdo anterior</h2>
       {parent ? <div className="memory-parent">
-        <Link className="memory-parent__excerpt" to={`/trips/${tripId}/memories/${parent.id}`} state={{ origin }}>{excerpt(parent.description, 140) ?? noText}</Link>
+        {/* Misma composicion que en el diario (autor, texto y miniatura); aca si es un enlace, al padre inmediato. */}
+        <Link className="memory-parent__excerpt" to={`/trips/${tripId}/memories/${parent.id}`} state={{ origin }}>
+          <MemoryParentCard author={authorLabel(people, parent.authorId)} description={parent.description}
+            {...(parent.thumbnail && !thumbnailFailed ? { thumbnail: { url: parent.thumbnail.url }, onThumbnailError: () => setThumbnailFailed(true) } : {})} />
+        </Link>
         <p className="itinerary-secondary">Publicado <time dateTime={parent.createdAt}>{format(parent.createdAt)}</time></p>
       </div>
         : <p className="itinerary-secondary">El recuerdo anterior ya no está disponible.</p>}

@@ -187,7 +187,8 @@ describe("post HTTP API", () => {
     const a = await create({ parentPostId: root.id }), b = await create({ parentPostId: a.id }), d = await create({ parentPostId: a.id });
     const detail = JSON.parse((await f.request("GET", `${f.path()}/${a.id}`)).body);
     expect(detail.post).toEqual(a);
-    expect(detail.parent).toEqual({ id: root.id, authorId: root.authorId, createdAt: root.createdAt, description: root.description });
+    // `thumbnail` acompana al padre para la minitarjeta del recuerdo del que viene (null sin fotos o sin storage).
+    expect(detail.parent).toEqual({ id: root.id, authorId: root.authorId, createdAt: root.createdAt, description: root.description, thumbnail: null });
     expect(detail.children.map((c: { id: string }) => c.id)).toEqual([d.id, b.id]);
     expect(Object.keys(detail.children[0]).sort()).toEqual(["authorId", "createdAt", "description", "id"]);
     expect(detail.rootActivityId).toBe(all.activityId);

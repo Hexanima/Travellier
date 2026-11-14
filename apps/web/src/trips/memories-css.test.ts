@@ -176,9 +176,35 @@ describe("recuerdos de actividad y cadenas", () => {
     expect(parent).toContain("color: var(--ui-color-brand)");
     focus(ruleBody(".memory-parent__excerpt:focus-visible"));
     const excerpt = ruleBody(".memory-parent__excerpt");
-    expect(excerpt).toContain("overflow: hidden");
-    expect(excerpt).toContain("text-overflow: ellipsis");
-    expect(excerpt).toContain("white-space: nowrap");
+    expect(excerpt).toContain("display: block");
+    expect(excerpt).toContain("min-width: 0");
+    expect(excerpt).toContain("text-decoration: none");
+    // El recorte lo hace la minitarjeta (dos lineas de texto), no una linea con elipsis.
+    expect(excerpt).not.toContain("white-space: nowrap");
+  });
+  it("la minitarjeta del recuerdo del que viene lleva autor, texto en dos lineas y miniatura que no se encoge", () => {
+    const mini = ruleBody(".memory-parent-card");
+    expect(mini).toContain("display: flex");
+    expect(mini).toContain("gap: 12px");
+    expect(mini).toContain("min-width: 0");
+    expect(mini).toContain("border-radius: var(--ui-radius-control)");
+    expect(mini).toContain("background: var(--ui-color-soft)");
+    expect(ruleBody(".memory-parent-card__body")).toContain("min-width: 0");
+    const author = ruleBody(".memory-parent-card__author");
+    expect(author).toContain("color: var(--ui-color-muted)");
+    expect(author).toContain("font-size: .75rem");
+    expect(author).toContain("white-space: nowrap");
+    expect(author).toContain("text-overflow: ellipsis");
+    const text = ruleBody(".memory-parent-card__text");
+    expect(text).toContain("-webkit-line-clamp: 2");
+    expect(text).toContain("overflow: hidden");
+    expect(text).toContain("overflow-wrap: anywhere");
+    const thumb = ruleBody(".memory-parent-card__thumb");
+    expect(thumb).toContain("width: 56px");
+    expect(thumb).toContain("height: 56px");
+    expect(thumb).toContain("flex: none");
+    expect(thumb).toContain("object-fit: cover");
+    expect(thumb).toContain("border-radius: var(--ui-radius-control)");
   });
   it("los comentarios van en tarjetas y las continuaciones como filas con divisor", () => {
     expect(ruleBody(".comment-item")).toContain("border: 1px solid var(--ui-color-border)");

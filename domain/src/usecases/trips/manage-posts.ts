@@ -80,9 +80,15 @@ export type LinkTripPostToNewActivityResult =
   | { outcome: "linked"; post: Post; activity: Activity; participation: ActivityParticipation; photos?: PostPhotoRef[]; expense?: PostExpenseView }
   | PostConfirmationRequired;
 export type PostSummary = Pick<Post, "id" | "authorId" | "createdAt" | "description">;
+/**
+ * The immediate parent as the detail shows it (T155): its summary plus its first photo with a short-lived signed URL, for the
+ * minicard of the memory it comes from. `thumbnail` is null without photos, without object storage and when the storage cannot sign
+ * it: the detail never fails for the minicard.
+ */
+export type ParentPostSummary = PostSummary & { thumbnail: { id: ObjectId; order: number; url: string; expiresAt: Date } | null };
 export interface TripPostChainResult {
   post: Post;
-  parent: PostSummary | null;
+  parent: ParentPostSummary | null;
   children: PostSummary[];
   /** Activity of the highest ancestor; null when the root has none or stored data is inconsistent. */
   rootActivityId: ObjectId | null;
@@ -112,6 +118,8 @@ interface CreationDependencies extends Dependencies, PhotoDependencies { createI
 interface UpdateDependencies extends Dependencies, PhotoDependencies { createId?: () => ObjectId; now?: () => Date }
 /** `storage` and `now` are only needed to sign the cover of each card: without them the listing answers `cover: null`. */
 interface ListDependencies extends Dependencies, PhotoDependencies { now?: () => Date }
+/** `storage` and `now` are only needed to sign the thumbnail of the parent: without them the detail answers `thumbnail: null`. */
+interface ChainDependencies extends Dependencies, PhotoDependencies { now?: () => Date }
 
 /** Builds and validates the spontaneous activity (day derived when omitted, duration and window checked); never writes. */
 const buildNewActivity = async (scope: TripPostScope, trip: { id: ObjectId }, input: { tripId: ObjectId; authenticatedUserId: ObjectId;
@@ -615,31 +623,47 @@ export const getTripPost: UseCase<Dependencies, PostDetailPayload, Post, TaggedE
   }),
 };
 
-export const getTripPostChain: UseCase<Dependencies, PostDetailPayload, TripPostChainResult, TaggedError> = {
-  execute: ({ posts }, payload) => posts.withReadSnapshot(payload.tripId, async (scope) => {
-    const trip = await authorize(scope, payload);
-    if (!trip.ok) return trip;
-    const post = await find(scope, payload);
-    if (!post.ok) return post;
-    const children = await scope.listChildren(post.value.id);
-    if (!children.ok) return children;
-    const loaded = post.value.parentPostId === null ? ok({ posts: [] as Post[], truncated: false })
-      : await loadAncestors(scope, payload.tripId, post.value.parentPostId);
-    if (!loaded.ok) return loaded;
-    const ancestors = { ok: true as const, value: loaded.value.posts };
-    const byId = new Map(ancestors.value.map((ancestor) => [ancestor.id, ancestor]));
-    const chain = resolvePostChain(post.value, (id) => byId.get(id));
-    const expense = await scope.findExpense(post.value.id);
-    if (!expense.ok) return expense;
-    const named = expense.value === undefined ? [] : [...new Set([...expense.value.payments, ...expense.value.shares].map((row) => row.userId))];
-    const members = named.length === 0 ? ok([] as ObjectId[]) : await scope.listMemberUserIds(named);
-    if (!members.ok) return members;
-    return ok({ post: post.value, parent: ancestors.value[0] !== undefined && ancestors.value[0].id === post.value.parentPostId
-      ? summarize(ancestors.value[0]) : null,
-    children: children.value.filter((child) => child.tripId === payload.tripId && child.parentPostId === post.value.id)
-      .map(summarize), rootActivityId: chain.ok ? chain.value.rootActivityId : null,
-    ...(expense.value === undefined ? {} : { expense: describePostExpense(expense.value, members.value) }) });
-  }),
+export const getTripPostChain: UseCase<ChainDependencies, PostDetailPayload, TripPostChainResult, TaggedError> = {
+  execute: async ({ posts, storage, now }, payload) => {
+    const found = await posts.withReadSnapshot(payload.tripId, async (scope) => {
+      const trip = await authorize(scope, payload);
+      if (!trip.ok) return trip;
+      const post = await find(scope, payload);
+      if (!post.ok) return post;
+      const children = await scope.listChildren(post.value.id);
+      if (!children.ok) return children;
+      const loaded = post.value.parentPostId === null ? ok({ posts: [] as Post[], truncated: false })
+        : await loadAncestors(scope, payload.tripId, post.value.parentPostId);
+      if (!loaded.ok) return loaded;
+      const ancestors = { ok: true as const, value: loaded.value.posts };
+      const byId = new Map(ancestors.value.map((ancestor) => [ancestor.id, ancestor]));
+      const chain = resolvePostChain(post.value, (id) => byId.get(id));
+      const expense = await scope.findExpense(post.value.id);
+      if (!expense.ok) return expense;
+      const named = expense.value === undefined ? [] : [...new Set([...expense.value.payments, ...expense.value.shares].map((row) => row.userId))];
+      const members = named.length === 0 ? ok([] as ObjectId[]) : await scope.listMemberUserIds(named);
+      if (!members.ok) return members;
+      const parentPost = ancestors.value[0] !== undefined && ancestors.value[0].id === post.value.parentPostId ? ancestors.value[0] : undefined;
+      // La foto del padre se lee en el mismo snapshot; se firma afuera, como el listado, para no alargar la lectura con una llamada al storage.
+      const parentPhotos = parentPost === undefined ? ok([] as PostPhoto[]) : await scope.listPhotos(parentPost.id);
+      if (!parentPhotos.ok) return parentPhotos;
+      const parentPhoto = parentPhotos.value.filter((photo) => photo.tripId === payload.tripId && photo.postId === parentPost?.id)
+        .reduce<PostPhoto | undefined>((first, photo) => first === undefined || photo.order < first.order ? photo : first, undefined);
+      return ok({ post: post.value, parent: parentPost === undefined ? null : { ...summarize(parentPost), thumbnail: null },
+        parentPhoto,
+        children: children.value.filter((child) => child.tripId === payload.tripId && child.parentPostId === post.value.id)
+          .map(summarize), rootActivityId: chain.ok ? chain.value.rootActivityId : null,
+        ...(expense.value === undefined ? {} : { expense: describePostExpense(expense.value, members.value) }) });
+    });
+    if (!found.ok) return found;
+    const { parentPhoto, ...result } = found.value;
+    // Una firma que falla (o un storage ausente) deja la minitarjeta sin miniatura: el detalle nunca falla por ella.
+    if (result.parent === null || parentPhoto === undefined || storage === undefined) return ok(result);
+    const signed = await signPhotosWhenPossible(storage, now ?? (() => new Date()), [parentPhoto]);
+    const view = signed[0];
+    return ok(view === undefined ? result
+      : { ...result, parent: { ...result.parent, thumbnail: { id: parentPhoto.id, order: parentPhoto.order, url: view.url, expiresAt: view.expiresAt } } });
+  },
 };
 
 /**

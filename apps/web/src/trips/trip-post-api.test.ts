@@ -149,7 +149,23 @@ describe("post HTTP adapter", () => {
   });
   it("parses the immediate parent and the direct children, ignoring extra fields", async () => {
     const detail = { post: post(), parent: summary(3, { likes: 4 }), children: [summary(6, { description: null })], rootActivityId: itineraryId(8) };
-    expect(await setup(detail).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: summary(3), children: [summary(6, { description: null })], rootActivityId: itineraryId(8) } });
+    expect(await setup(detail).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail: null },
+      children: [summary(6, { description: null })], rootActivityId: itineraryId(8) } });
+  });
+  it("reads the signed thumbnail of the parent for its minicard", async () => {
+    const thumbnail = { id: itineraryId(30), order: 0, url: "https://s3.test/get/parent.jpg", expiresAt: "2026-09-25T10:05:00.000Z" };
+    const detail = { post: post(), parent: summary(3, { thumbnail }), children: [], rootActivityId: null };
+    expect(await setup(detail).api.get(tripId, itineraryId(5)))
+      .toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail }, children: [], rootActivityId: null } });
+  });
+  it.each([
+    ["a thumbnail url that is not https", { url: "http://s3.test/get/parent.jpg" }], ["a malformed thumbnail id", { id: "x" }],
+    ["a malformed thumbnail expiry", { expiresAt: "ayer" }], ["a negative thumbnail order", { order: -1 }],
+  ])("keeps the parent without its minicard photo with %s", async (_name, override) => {
+    const thumbnail = { id: itineraryId(30), order: 0, url: "https://s3.test/get/parent.jpg", expiresAt: "2026-09-25T10:05:00.000Z", ...override };
+    const detail = { post: post(), parent: summary(3, { thumbnail }), children: [], rootActivityId: null };
+    expect(await setup(detail).api.get(tripId, itineraryId(5)))
+      .toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail: null }, children: [], rootActivityId: null } });
   });
   it("treats an absent children as empty and an absent parent as null", async () => {
     expect(await setup({ post: post(), rootActivityId: null }).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: null, children: [], rootActivityId: null } });

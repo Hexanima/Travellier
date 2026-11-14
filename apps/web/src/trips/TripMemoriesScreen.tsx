@@ -13,8 +13,9 @@ import { CommentDraftsProvider, useHasCommentDrafts } from "./use-comment-drafts
 import { GalleryProvider, type GalleryProviderProps } from "./use-gallery.js";
 import { useInTripShell } from "./trip-state.js";
 import type { TripMembersApi } from "./trip-members-api.js";
-import { loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
+import { authorLabel, loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { canEditContent } from "./authorship.js";
+import { MemoryParentCard } from "./MemoryParentCard.js";
 import { useTripRefreshLoader } from "./trip-refresh.js";
 import { sameValue } from "./same-value.js";
 import { Heading } from "./Heading.js";
@@ -164,6 +165,9 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   useRestorePosition(state.kind === "ready");
   const publication = new Intl.DateTimeFormat("es-AR", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const unavailable = state.kind === "error" && ["not-found", "forbidden"].includes(state.error.kind);
+  // La minitarjeta del padre sale de la misma lista: el diario trae todos los recuerdos del viaje, asi que no cuesta ninguna lectura
+  // ni ninguna firma extra, y la miniatura reusa la url de portada que ya esta en pantalla (conservada por `mergeCovers`).
+  const byId = new Map(state.kind === "ready" ? state.posts.map((post) => [post.id, post] as const) : []);
   const create = `/trips/${tripId}/memories/new`;
   const body = <div className="memory-feed">
       <header className="itinerary-header">
@@ -201,6 +205,9 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
         {state.posts.map((post) => {
           const cover = post.cover;
           const failed = cover !== null && coverFailures.get(cover.id) === cover.url;
+          const parent = post.parentPostId === null ? undefined : byId.get(post.parentPostId);
+          const thumb = parent?.cover ?? null;
+          const thumbFailed = thumb !== null && coverFailures.get(thumb.id) === thumb.url;
           return <ListItem className="memory-card" key={post.id} data-memory={post.id} tabIndex={-1}>
             {/* Enlace estirado: hijo directo de la tarjeta (el único ancestro posicionado), así cubre su área entera y no solo el extracto. */}
             <PostLink className="memory-card__link" tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
@@ -215,6 +222,9 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
               <p className="itinerary-post-description memory-card__text">{post.description ?? "Recuerdo sin texto."}</p>
               <span className="memory-card__fade" aria-hidden="true" />
             </span>
+            {/* El recuerdo del que viene (padre inmediato), distinto del chip de la actividad raiz. Sin enlace propio: la tarjeta entera lleva al detalle propio. */}
+            {parent !== undefined ? <MemoryParentCard author={authorLabel(people, parent.authorId)} description={parent.description}
+              {...(thumb !== null && !thumbFailed ? { thumbnail: { url: thumb.url }, onThumbnailError: () => coverFailed(thumb.id, thumb.url) } : {})} /> : null}
             <span className="memory-card__meta">
               <span className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></span>
               <span className="memory-card__counters">

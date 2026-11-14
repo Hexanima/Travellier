@@ -43,8 +43,13 @@ export type SavedExpenseView = SavedExpenseResponse & { payments: ExpensePayment
 export type SavedPost = PostResponse & { activity?: ActivityResponse; participation?: ParticipationResponse | null; expense?: SavedExpenseResponse };
 /** Summary of a chained post: the server sends only these fields for the immediate parent and the direct children. */
 export type PostSummary = { id: string; authorId: string; createdAt: string; description: string | null };
+/**
+ * The immediate parent of the detail (T155): its summary plus its first photo with a signed URL, for the minicard of the memory it
+ * comes from. `thumbnail` is null without photos, without storage, when the server cannot sign it and when it arrives malformed.
+ */
+export type ParentPostSummary = PostSummary & { thumbnail: { id: string; order: number; url: string; expiresAt: string } | null };
 /** `parent` is the immediate parent (null when absent or not visible); `children` are only the direct children, newest first. */
-export type PostDetail = { post: PostResponse; parent: PostSummary | null; children: PostSummary[]; rootActivityId: string | null; expense?: SavedExpenseView;
+export type PostDetail = { post: PostResponse; parent: ParentPostSummary | null; children: PostSummary[]; rootActivityId: string | null; expense?: SavedExpenseView;
   /** The detail carried an expense that could not be read: the rest of the detail is still valid, but the stored lists are unknown. */
   expenseUnreadable?: true };
 export type TripPostApi = {
@@ -108,6 +113,12 @@ const parseCard = (value: unknown, tripId: string): PostCard | undefined => {
 const parseSummary = (value: unknown): PostSummary | undefined => {
   if (!record(value) || !id(value.id) || !id(value.authorId) || !timestamp(value.createdAt) || !nullableText(value.description)) return undefined;
   return { id: value.id, authorId: value.authorId, createdAt: value.createdAt as string, description: value.description as string | null };
+};
+/** The parent of the detail: strict with the summary (as `parseSummary`) and tolerant with its photo, like the cover of a card. */
+const parseParent = (value: unknown): ParentPostSummary | undefined => {
+  const summary = parseSummary(value);
+  if (summary === undefined) return undefined;
+  return { ...summary, thumbnail: (record(value) ? parseCover(value.thumbnail) : null) ?? null };
 };
 const newestFirst = (a: PostSummary, b: PostSummary) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id);
 type Raw = { ok: true; value: unknown } | { ok: false; error: ApiClientError };
@@ -226,7 +237,7 @@ export const createTripPostApi = (client: Pick<HttpClient, "get" | "post" | "pat
     if (!post || !record(result.value)) return server;
     const rootActivityId = result.value.rootActivityId;
     const rawParent = result.value.parent;
-    const parent = rawParent === undefined || rawParent === null ? null : parseSummary(rawParent);
+    const parent = rawParent === undefined || rawParent === null ? null : parseParent(rawParent);
     const rawChildren = result.value.children ?? [];
     if (parent === undefined || !Array.isArray(rawChildren)) return server;
     const children = rawChildren.map(parseSummary);

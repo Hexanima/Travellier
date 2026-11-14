@@ -198,9 +198,16 @@
 .memory-photos__failed button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-control); background: var(--ui-color-surface); color: var(--ui-color-brand); font-weight: 600; cursor: pointer; }
 .memory-photos__failed button:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .memory-parent { display: grid; align-content: center; gap: 4px; min-height: 80px; min-width: 0; padding: 12px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); color: var(--ui-color-brand); }
-.memory-parent__excerpt { display: block; min-width: 0; min-height: 44px; box-sizing: border-box; padding-block: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-brand); font-weight: 600; text-decoration: none; }
+.memory-parent__excerpt { display: block; min-width: 0; min-height: 44px; box-sizing: border-box; padding-block: 10px; color: var(--ui-color-brand); font-weight: 600; text-decoration: none; }
 .memory-parent__excerpt:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .memory-parent .itinerary-secondary { margin: 0; color: var(--ui-color-muted); }
+/* Minitarjeta del recuerdo del que viene una continuacion (T155): autor, texto en dos lineas y miniatura. En el diario no es tocable
+   (toda la tarjeta lleva al detalle); en el detalle va dentro del enlace al recuerdo anterior. */
+.memory-parent-card { display: flex; align-items: center; gap: 12px; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-control); background: var(--ui-color-soft); }
+.memory-parent-card__body { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.memory-parent-card__author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+.memory-parent-card__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; margin: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--ui-color-text); font-size: .875rem; line-height: 1.25rem; font-weight: 400; }
+.memory-parent-card__thumb { display: block; flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: var(--ui-radius-control); background: var(--ui-color-surface); }
 .post-composer #post-link-summary { display: block; width: 100%; text-align: left; }
 .memories-list .itinerary-post-description { min-width: 0; }
 .memories-list .itinerary-post-description a { min-width: 0; max-width: 100%; }

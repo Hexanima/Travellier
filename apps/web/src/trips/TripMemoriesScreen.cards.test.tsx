@@ -135,6 +135,37 @@ describe("tarjetas del diario (T155)", () => {
     expect(cardOf(container, 11).querySelector(".memory-card__failed")?.textContent).toBe("Miniatura no disponible");
     expect(cardOf(container, 11).querySelector(".memory-card__text")?.textContent).toBe("Recuerdo 11");
   });
+  it("una continuacion muestra la minitarjeta del padre inmediato con autor, texto y miniatura, sin enlace propio", async () => {
+    const members = vi.fn().mockResolvedValue({ ok: true, value: { currentUserId: itineraryId(21),
+      members: [{ userId: author, name: "Ana", role: "participant" }, { userId: itineraryId(21), name: "Beto", role: "admin" }] } });
+    const container = await render([card(11, { description: "Padre", cover: cover(50), photoCount: 1 }),
+      card(12, { description: "Hijo", parentPostId: itineraryId(11), createdAt: "2026-01-02T10:00:00.000Z",
+        rootActivity: { id: itineraryId(40), title: "Visita al museo" } })], members);
+    const child = cardOf(container, 12);
+    const mini = child.querySelector(".memory-parent-card")!;
+    expect(mini).toBeTruthy();
+    expect(mini.querySelector(".memory-parent-card__author")?.textContent).toBe("Ana");
+    expect(mini.querySelector(".memory-parent-card__text")?.textContent).toBe("Padre");
+    expect(mini.querySelector("img")?.getAttribute("src")).toBe(`https://fotos.example/${itineraryId(50)}.jpg?sig=1`);
+    expect(mini.querySelector("img")?.getAttribute("alt")).toBe("");
+    // En el listado la minitarjeta no es tocable por separado: toda la tarjeta lleva al detalle del recuerdo propio.
+    expect(mini.querySelector("a, button")).toBeNull();
+    expect(mini.closest("a")).toBeNull();
+    // Convive con el chip de la actividad raiz, que dice otra cosa.
+    expect(child.querySelector(".memory-card__activity")?.textContent).toBe("Visita al museo");
+    // Un recuerdo independiente no tiene minitarjeta.
+    expect(cardOf(container, 11).querySelector(".memory-parent-card")).toBeNull();
+  });
+  it("sin el padre en la lista no inventa la minitarjeta, y sin su foto la muestra sin imagen", async () => {
+    const container = await render([card(12, { parentPostId: itineraryId(99) }),
+      card(13, { description: "Padre sin foto", createdAt: "2026-01-03T10:00:00.000Z" }),
+      card(14, { parentPostId: itineraryId(13), createdAt: "2026-01-04T10:00:00.000Z" })]);
+    expect(cardOf(container, 12).querySelector(".memory-parent-card")).toBeNull();
+    const mini = cardOf(container, 14).querySelector(".memory-parent-card")!;
+    expect(mini.querySelector("img")).toBeNull();
+    expect(mini.querySelector(".memory-parent-card__text")?.textContent).toBe("Padre sin foto");
+    expect(mini.querySelector(".memory-parent-card__author")?.textContent).toBe("Integrante");
+  });
   it("el orden del diario no cambia: publicación descendente", async () => {
     const container = await render([card(11, { createdAt: "2026-01-01T10:00:00.000Z" }), card(12, { createdAt: "2026-01-03T10:00:00.000Z" }), card(13, { createdAt: "2026-01-02T10:00:00.000Z" })]);
     expect(Array.from(container.querySelectorAll("li.memory-card")).map((item) => item.getAttribute("data-memory")))
