@@ -195,6 +195,42 @@ describe("recuerdos de actividad y cadenas", () => {
   });
 });
 
+describe("recuerdos: carrusel de fotos del detalle", () => {
+  it("el carril desplaza en horizontal con snapping contenido y foco visible", () => {
+    const body = ruleBody(".memory-photos__track");
+    expect(body).toContain("display: flex");
+    expect(body).toContain("overflow-x: auto");
+    expect(body).toContain("scroll-snap-type: x mandatory");
+    expect(body).toContain("overscroll-behavior-x: contain");
+    expect(body).toContain("gap: 12px");
+    expect(body).toContain("max-width: 100%");
+    expect(body).toContain("min-width: 0");
+    expect(ruleBody(".memory-photos")).toContain("min-width: 0");
+    expect(body).toContain("list-style: none");
+    focus(ruleBody(".memory-photos__track:focus-visible"));
+  });
+  it("cada foto se alinea al snap, ocupa el ancho visible y no ensancha la pantalla", () => {
+    const item = ruleBody(".memory-photos__item");
+    expect(item).toContain("scroll-snap-align: start");
+    expect(item).toContain("flex: 0 0 100%");
+    expect(item).toContain("min-width: 0");
+    const img = ruleBody(".memory-photos__item img");
+    expect(img).toContain("width: 100%");
+    expect(img).toContain("height: 240px");
+    expect(img).toContain("object-fit: cover");
+    expect(img).toContain("border-radius: var(--ui-radius-control)");
+    expect(img).toContain("background: var(--ui-color-soft)");
+  });
+  it("la foto fallida conserva la altura del marco y su boton mide 44px", () => {
+    const failed = ruleBody(".memory-photos__failed");
+    expect(failed).toContain("height: 240px");
+    expect(failed).toContain("background: var(--ui-color-soft)");
+    expect(failed).toContain("border-radius: var(--ui-radius-control)");
+    expect(ruleBody(".memory-photos__failed button")).toContain("min-height: 44px");
+    focus(ruleBody(".memory-photos__failed button:focus-visible"));
+  });
+});
+
 describe("recuerdos: invariantes", () => {
   it("no hay colores en hex, clamp ni opacity en las reglas de recuerdos", () => {
     const own = [".memory-", ".photo-", ".activity-memories", ".post-composer #"]

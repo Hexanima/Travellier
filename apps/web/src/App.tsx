@@ -278,6 +278,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     update: activePosts?.update ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     remove: activePosts?.remove ?? (async () => ({ ok: false, error: { kind: 'server' } })),
   }), [activePosts])
+  // Las fotos publicadas del detalle del recuerdo: sin `listForPost` la pantalla no muestra la sección.
+  const memoryPhotos = useMemo(() => activePhotos?.listForPost ? { listForPost: activePhotos.listForPost } : undefined, [activePhotos])
   // Native only: the web build keeps the Blob download. Stable reference; building the sharer calls no plugin.
   const icsExport = useMemo(() => Capacitor.isNativePlatform() ? { download: createCapacitorIcsSharer().save } : undefined, [])
   const linkPort = useMemo(() => externalLink ?? createCapacitorCapabilities().externalLink, [externalLink])
@@ -523,7 +525,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
           <Route index element={<TripMemoriesScreen posts={tripPosts} members={tripMembers} />} />
           <Route path="new" element={<PostComposer posts={tripPosts} itinerary={tripItinerary} photos={photoDeps} members={tripMembers} />} />
           <Route path="photos" element={<TripPhotosScreen members={tripMembers} />} />
-          <Route path=":postId" element={<PostDetailScreen posts={tripPosts} members={tripMembers} comments={tripComments} likes={tripLikes} />} />
+          <Route path=":postId" element={<PostDetailScreen posts={tripPosts} members={tripMembers} comments={tripComments} likes={tripLikes} photos={memoryPhotos} />} />
           <Route path=":postId/edit" element={<PostComposer posts={tripPosts} itinerary={tripItinerary} photos={photoDeps} members={tripMembers} />} />
           <Route path="new/link" element={<PostLinkPicker posts={tripPosts} itinerary={tripItinerary} spontaneousActivity />} />
           <Route path="new/activity" element={<SpontaneousActivityForm itinerary={tripItinerary} />} />

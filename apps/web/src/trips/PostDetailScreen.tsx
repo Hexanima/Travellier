@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, List, ListItem, LoadingState, Modal } from "../components/index.js";
 import { LocationPreview } from "./LocationPreview.js";
+import { MemoryPhotoCarousel } from "./MemoryPhotoCarousel.js";
 import { buildOrigin, canGoBack, originHref, originLabel, readOrigin, withNoBack, type PostOrigin } from "./post-origin.js";
 import { CommentsPanel, PostLikeControl } from "./PostComments.js";
 import type { TripFailure } from "./trip-management-api.js";
@@ -10,14 +11,17 @@ import type { TripCommentApi } from "./trip-comment-api.js";
 import type { TripLikeApi } from "./trip-like-api.js";
 import type { TripMembersApi } from "./trip-members-api.js";
 import type { PostDetail, PostSummary, TripPostApi } from "./trip-post-api.js";
+import type { TripPhotoApi } from "./trip-photo-api.js";
 import { useLikes } from "./use-likes.js";
 import { loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { canDeleteContent, canEditContent } from "./authorship.js";
 import "./itinerary.css";
 
 export type PostDetailScreenProps = { posts: Pick<TripPostApi, "get" | "remove">; members: Pick<TripMembersApi, "list">; comments: TripCommentApi;
-  likes: Pick<TripLikeApi, "summary" | "setPostLike" | "setCommentLike">; timeZone?: string };
-type Interaction = Pick<PostDetailScreenProps, "members" | "comments" | "likes">;
+  likes: Pick<TripLikeApi, "summary" | "setPostLike" | "setCommentLike">;
+  /** Opcional: sin ella el detalle no muestra la sección de fotos (nada se pide). */
+  photos?: Pick<TripPhotoApi, "listForPost">; timeZone?: string };
+type Interaction = Pick<PostDetailScreenProps, "members" | "comments" | "likes" | "photos">;
 type Panel = "children" | "comments";
 const panels: readonly { id: Panel; label: string }[] = [{ id: "children", label: "Continuaciones" }, { id: "comments", label: "Comentarios" }];
 type LoadState = { kind: "loading" } | { kind: "ready"; detail: PostDetail } | { kind: "error"; error: TripFailure };
@@ -42,9 +46,10 @@ const restoreOf = (origin: PostOrigin) => {
 const refreshFailure = "No pudimos actualizar el recuerdo.";
 const keptLoaded = "Lo que ya cargaste se conserva.";
 
-export function PostDetailScreen({ posts, members, comments, likes, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: PostDetailScreenProps) {
+export function PostDetailScreen({ posts, members, comments, likes, photos, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: PostDetailScreenProps) {
   const { tripId, postId } = useParams();
-  return <DetailContent key={`${tripId}/${postId}`} tripId={tripId} postId={postId} get={posts.get} remove={posts.remove} timeZone={timeZone} interaction={{ members, comments, likes }} />;
+  return <DetailContent key={`${tripId}/${postId}`} tripId={tripId} postId={postId} get={posts.get} remove={posts.remove} timeZone={timeZone}
+    interaction={{ members, comments, likes, ...(photos ? { photos } : {}) }} />;
 }
 
 function DetailContent({ tripId, postId, get, remove, timeZone, interaction }: { tripId?: string; postId?: string; get: TripPostApi["get"]; remove: TripPostApi["remove"];
@@ -221,6 +226,7 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
       </div>
       {notice ? <Feedback variant="error" role="status">{notice}</Feedback> : null}
     </section>
+    {interaction.photos ? <MemoryPhotoCarousel tripId={tripId} postId={postId} list={interaction.photos.listForPost} /> : null}
     {parent || post.parentPostId ? <section className="activity-detail" aria-labelledby="memory-previous-title">
       <h2 id="memory-previous-title">Recuerdo anterior</h2>
       {parent ? <div className="memory-parent">
