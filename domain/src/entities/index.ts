@@ -17,6 +17,7 @@ export * from "./post-expense.js";
 export * from "./post-photo-cursor.js";
 export * from "./expense-projection.js";
 export * from "./post-chain-projection.js";
+export * from "./post-descendants.js";
 export * from "./comment.js";
 export * from "./post-like.js";
 export * from "./comment-like.js";
