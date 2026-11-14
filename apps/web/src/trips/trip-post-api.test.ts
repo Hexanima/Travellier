@@ -110,16 +110,27 @@ describe("post HTTP adapter", () => {
     });
     it.each([
       ["a counter that is not an integer", { likeCount: 1.5 }], ["a negative counter", { commentCount: -1 }],
-      ["a counter that is not a number", { descendantCount: "3" }], ["a cover url that is not https", { cover: { ...cover, url: "http://s3.test/get/photo.jpg" } }],
-      ["a cover without url", { cover: { id: cover.id, order: 1, expiresAt: cover.expiresAt } }],
-      ["a cover with a malformed id", { cover: { ...cover, id: "x" } }],
-      ["a cover with a malformed expiry", { cover: { ...cover, expiresAt: "ayer" } }],
-      ["a cover with a negative order", { cover: { ...cover, order: -1 } }],
+      ["a counter that is not a number", { descendantCount: "3" }],
       ["a root activity without title", { rootActivity: { id: rootActivity.id } }],
       ["a root activity with a malformed id", { rootActivity: { ...rootActivity, id: "x" } }],
     ])("fails the whole listing with %s instead of inventing a value", async (_name, override) => {
       const { api } = setup({ posts: [card(override)] });
       expect(await api.list(tripId)).toEqual({ ok: false, error: { kind: "server" } });
+    });
+    it.each([
+      ["a cover url that is not https", { cover: { ...cover, url: "http://s3.test/get/photo.jpg" } }],
+      ["a cover without url", { cover: { id: cover.id, order: 1, expiresAt: cover.expiresAt } }],
+      ["a cover with a malformed id", { cover: { ...cover, id: "x" } }],
+      ["a cover with a malformed expiry", { cover: { ...cover, expiresAt: "ayer" } }],
+      ["a cover with a negative order", { cover: { ...cover, order: -1 } }],
+      ["a cover that is not an object", { cover: "https://s3.test/get/photo.jpg" }],
+    ])("lists the memory without cover with %s and keeps the rest of the diary", async (_name, override) => {
+      const { api } = setup({ posts: [card(override), { ...card(), id: itineraryId(6) }] });
+      const result = await api.list(tripId);
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.map((item) => [item.id, item.cover, item.likeCount, item.rootActivity]))
+        .toEqual([[itineraryId(5), null, 2, rootActivity], [itineraryId(6), cover, 2, rootActivity]]);
     });
   });
   it("fails the whole list when an item has no id or createdAt", async () => {

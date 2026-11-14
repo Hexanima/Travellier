@@ -74,7 +74,7 @@ const parsePost = (value: unknown, tripId: string, postId?: string): PostRespons
 };
 const counter = (value: unknown) => value === undefined ? 0
   : typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
-/** Strict: a present cover with a malformed id, order, non-https URL or expiry is a server failure (no photo is invented). */
+/** A present cover with a malformed id, order, non-https URL or expiry reads as `undefined`; `parseCard` degrades it to `cover: null`. */
 const parseCover = (value: unknown): PostCard["cover"] | undefined => {
   if (value === undefined || value === null) return null;
   if (!record(value) || !id(value.id) || typeof value.order !== "number" || !Number.isInteger(value.order) || value.order < 0 ||
@@ -96,9 +96,12 @@ const parseCard = (value: unknown, tripId: string): PostCard | undefined => {
   if (post === undefined || !record(value)) return undefined;
   const likeCount = counter(value.likeCount), commentCount = counter(value.commentCount);
   const descendantCount = counter(value.descendantCount), photoCount = counter(value.photoCount);
-  const cover = parseCover(value.cover), rootActivity = parseRootActivity(value.rootActivity);
+  // Solo la portada se degrada: una `cover` presente y mal formada se lista como `cover: null`, igual que un recuerdo sin foto o cuyo
+  // servidor no pudo firmarla, asi un unico recuerdo roto no deja el diario entero en pantalla de error. Contadores, ids y `rootActivity`
+  // siguen estrictos: mostrar un numero o un nombre inventado seria peor que fallar.
+  const cover = parseCover(value.cover) ?? null, rootActivity = parseRootActivity(value.rootActivity);
   if (likeCount === undefined || commentCount === undefined || descendantCount === undefined || photoCount === undefined ||
-    cover === undefined || rootActivity === undefined) return undefined;
+    rootActivity === undefined) return undefined;
   return { ...post, likeCount, commentCount, descendantCount, photoCount, rootActivity, cover };
 };
 /** Strict: a present summary with an invalid id, timestamp or text is a server failure (no content is invented). */
