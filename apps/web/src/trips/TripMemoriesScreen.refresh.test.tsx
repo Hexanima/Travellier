@@ -7,6 +7,7 @@ import { MemoriesLayout, TripMemoriesScreen } from "./TripMemoriesScreen.js";
 import { itineraryId } from "./itinerary-test-fixture.js";
 import { TripRefreshProvider, useRefreshNow } from "./trip-refresh.js";
 import type { PostResponse } from "./trip-post-api.js";
+import { coverStaleMarginMs } from "./memory-cards.js";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const roots: ReturnType<typeof createRoot>[] = [];
@@ -89,5 +90,48 @@ describe("memories: silent refresh", () => {
     await refresh(); await refresh();
     expect(list).toHaveBeenCalledTimes(2);
     await act(async () => gate.resolve(first));
+  });
+});
+
+describe("memories: covers across a silent refresh (T155)", () => {
+  const photo = itineraryId(50);
+  const withCover = (url: string, expiresAt: string, photoId = photo) => ({ ...post(11, "2026-01-01T10:00:00.000Z"),
+    likeCount: 0, commentCount: 0, descendantCount: 0, photoCount: 1, rootActivity: null, cover: { id: photoId, order: 0, url, expiresAt } });
+  const image = () => document.querySelector<HTMLImageElement>("[data-memory] img");
+  const far = () => new Date(Date.now() + coverStaleMarginMs + 600_000).toISOString();
+  const soon = () => new Date(Date.now() + coverStaleMarginMs - 1_000).toISOString();
+
+  it("la misma foto con otra url no cambia el src ni vuelve a crear la imagen", async () => {
+    await mount([() => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=1", far())] }),
+      () => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=2", far())] })]);
+    const node = image();
+    expect(node?.getAttribute("src")).toBe("https://fotos.example/a.jpg?sig=1");
+    await refresh();
+    expect(image()).toBe(node);
+    expect(image()?.getAttribute("src")).toBe("https://fotos.example/a.jpg?sig=1");
+  });
+
+  it("adopta la url nueva cuando la que está en pantalla está por vencer", async () => {
+    await mount([() => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=1", soon())] }),
+      () => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=2", far())] })]);
+    await refresh();
+    expect(image()?.getAttribute("src")).toBe("https://fotos.example/a.jpg?sig=2");
+  });
+
+  it("adopta la url nueva cuando cambió la primera foto del recuerdo", async () => {
+    await mount([() => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=1", far())] }),
+      () => ({ ok: true, value: [withCover("https://fotos.example/b.jpg?sig=1", far(), itineraryId(51))] })]);
+    await refresh();
+    expect(image()?.getAttribute("src")).toBe("https://fotos.example/b.jpg?sig=1");
+  });
+
+  it("una portada que falló adopta la url nueva del refresco", async () => {
+    await mount([() => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=1", far())] }),
+      () => ({ ok: true, value: [withCover("https://fotos.example/a.jpg?sig=2", far())] })]);
+    await act(async () => { image()!.dispatchEvent(new Event("error")); });
+    expect(document.querySelector("[data-memory] .memory-card__failed")?.textContent).toBe("Miniatura no disponible");
+    await refresh();
+    expect(image()?.getAttribute("src")).toBe("https://fotos.example/a.jpg?sig=2");
+    expect(document.querySelector("[data-memory] .memory-card__failed")).toBeNull();
   });
 });

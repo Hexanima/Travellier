@@ -3,7 +3,8 @@ import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, List, ListItem, LoadingState } from "../components/index.js";
 import type { TripFailure } from "./trip-management-api.js";
-import type { PostResponse, TripPostApi } from "./trip-post-api.js";
+import type { PostCard, PostResponse, TripPostApi } from "./trip-post-api.js";
+import { cardOf, chainLabel, commentLabel, likeLabel, mergeCovers, type ListedMemory } from "./memory-cards.js";
 import { PostLink } from "./post-navigation.js";
 import { useRestorePosition } from "./use-restore-position.js";
 import { inheritNoBack, memoryAnchor } from "./post-origin.js";
@@ -21,7 +22,7 @@ import "./itinerary.css";
 
 /** `members` is optional: without it nobody is known and «Editar» is offered to all (the server decides). */
 export type TripMemoriesScreenProps = { posts: Pick<TripPostApi, "list">; members?: Pick<TripMembersApi, "list">; timeZone?: string };
-type LoadState = { kind: "loading" } | { kind: "ready"; posts: PostResponse[] } | { kind: "error"; error: TripFailure };
+type LoadState = { kind: "loading" } | { kind: "ready"; posts: PostCard[] } | { kind: "error"; error: TripFailure };
 /** `*-activity` means an activity was created together with the post; `going` is true only when the author's participation came back valid. */
 type Notice = "created" | "updated" | "created-activity" | "linked-activity";
 type Saved = { post: PostResponse; notice: Notice; going: boolean };
@@ -50,13 +51,16 @@ export function MemoriesLayout({ gallery }: { gallery?: GalleryProviderProps } =
 }
 
 /** Newest first; the id breaks ties so the order is stable. Repeated ids keep their first occurrence. */
-const arrange = (items: readonly PostResponse[]): PostResponse[] => {
+const arrange = (items: readonly PostCard[]): PostCard[] => {
   const unique = [...new Map(items.slice().reverse().map((item) => [item.id, item])).values()].reverse();
   return unique.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
 };
-/** Server data wins for known ids; a locally saved post missing from the server answer is kept. */
-const merge = (server: readonly PostResponse[], local: PostResponse | undefined) =>
-  arrange(local && !server.some((item) => item.id === local.id) ? [...server, local] : server);
+/** Server data wins for known ids; a locally saved post missing from the server answer is kept (without card fields until the next listing). */
+const merge = (server: readonly ListedMemory[], local: PostResponse | undefined) =>
+  arrange((local && !server.some((item) => item.id === local.id) ? [...server, local] : server).map(cardOf));
+/** Las portadas cuya url en pantalla ya falló: el refresco adopta la url nueva en lugar de conservar la que no cargó. */
+const failedCoverIds = (posts: readonly PostCard[], failures: ReadonlyMap<string, string>) =>
+  new Set(posts.flatMap((post) => post.cover !== null && failures.get(post.cover.id) === post.cover.url ? [post.cover.id] : []));
 const savedFrom = (state: unknown, tripId: string | undefined): Saved | undefined => {
   if (typeof state !== "object" || state === null) return undefined;
   const { post, notice, going } = state as { post?: Partial<PostResponse>; notice?: unknown; going?: unknown };
@@ -82,7 +86,12 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   const [saved] = useState(() => savedFrom(location.state, tripId));
   const [alreadySaved] = useState(() => alreadySavedFrom(location.state));
   const localPost = useRef(saved?.post);
-  const [state, setState] = useState<LoadState>(saved ? { kind: "ready", posts: [saved.post] } : { kind: "loading" });
+  const [state, setState] = useState<LoadState>(saved ? { kind: "ready", posts: [cardOf(saved.post)] } : { kind: "loading" });
+  // Portadas que no cargaron, por foto y url: la url firmada es única, así que una url nueva de la misma foto vuelve a intentarse sola.
+  const [coverFailures, setCoverFailures] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const failuresRef = useRef(coverFailures);
+  failuresRef.current = coverFailures;
+  const coverFailed = (photoId: string, url: string) => setCoverFailures((current) => current.get(photoId) === url ? current : new Map(current).set(photoId, url));
   const [attempt, setAttempt] = useState(0);
   // Who the author is decides «Editar»; the listing never waits for it (a failed read leaves «Editar» for all).
   const [people, setPeople] = useState<PhotoPeople>(unknownPeople);
@@ -102,6 +111,14 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   const stateRef = useRef(state);
   stateRef.current = state;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  /**
+   * Lo que se muestra tras una respuesta del listado: conserva la url firmada de cada portada que sigue sirviendo, así un refresco silencioso
+   * (que vuelve a firmar todas) no hace descargar de nuevo las fotos que ya están en pantalla.
+   */
+  const adopt = (current: LoadState, server: readonly ListedMemory[]) => {
+    const previous = current.kind === "ready" ? current.posts : [];
+    return mergeCovers(previous, merge(server, localPost.current), Date.now(), failedCoverIds(previous, failuresRef.current));
+  };
   useTripRefreshLoader("memories", async ({ signal }) => {
     if (!tripId || stateRef.current.kind !== "ready") return { status: "ok" };
     const started = epoch.current;
@@ -112,8 +129,10 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
       const { kind } = result.error;
       return { status: kind === "not-found" || kind === "forbidden" ? "gone" : kind === "unauthorized" ? "unauthorized" : "error" };
     }
-    const next = merge(result.value, localPost.current);
-    setState((current) => current.kind === "ready" && sameValue(current.posts, next) ? current : { kind: "ready", posts: next });
+    setState((current) => {
+      const next = adopt(current, result.value);
+      return current.kind === "ready" && sameValue(current.posts, next) ? current : { kind: "ready", posts: next };
+    });
     return { status: "ok" };
   });
   useEffect(() => {
@@ -126,7 +145,7 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
       try {
         const result = await posts.list(tripId);
         if (cancelled) return;
-        if (result.ok) setState({ kind: "ready", posts: merge(result.value, localPost.current) });
+        if (result.ok) setState((current) => ({ kind: "ready", posts: adopt(current, result.value) }));
         else if (["network", "server"].includes(result.error.kind)) {
           setRefreshError(`${networkNotice(result.error, refreshFailure)} ${keptSaved}`);
           setState((current) => current.kind === "ready" ? current : { kind: "error", error: result.error });
@@ -179,14 +198,35 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
         <Link className="ui-button" to={create}>Crear el primer recuerdo</Link>
       </section> : null}
       {state.kind === "ready" && state.posts.length > 0 ? <List className="itinerary-posts memories-list" aria-label="Recuerdos">
-        {state.posts.map((post) => <ListItem className="itinerary-nested-post" key={post.id} data-memory={post.id} tabIndex={-1}>
-          <p className="itinerary-post-description"><PostLink tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
-            {post.description ?? "Recuerdo sin texto."}</PostLink></p>
-          <p className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></p>
-          {canEditContent(people, post.authorId)
-            ? <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`}>Editar</Link>
-            : <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`} state={{ focus: "expense" }}>Editar gasto</Link>}
-        </ListItem>)}
+        {state.posts.map((post) => {
+          const cover = post.cover;
+          const failed = cover !== null && coverFailures.get(cover.id) === cover.url;
+          return <ListItem className="memory-card" key={post.id} data-memory={post.id} tabIndex={-1}>
+            {post.rootActivity !== null ? <span className="memory-card__activity">{post.rootActivity.title}</span> : null}
+            {cover !== null && !failed ? <span className="memory-card__cover">
+              <img src={cover.url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => coverFailed(cover.id, cover.url)} />
+            </span> : null}
+            {failed ? <span className="memory-card__failed">Miniatura no disponible</span> : null}
+            {/* El degradado insinúa que el texto sigue; el recorte es de CSS (dos líneas) y el enlace cubre la tarjeta entera, que lleva al detalle. */}
+            <span className="memory-card__excerpt">
+              <p className="itinerary-post-description memory-card__text">
+                <PostLink className="memory-card__link" tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
+                  {post.description ?? "Recuerdo sin texto."}</PostLink></p>
+              <span className="memory-card__fade" aria-hidden="true" />
+            </span>
+            <span className="memory-card__meta">
+              <span className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></span>
+              <span className="memory-card__counters">
+                <span className="memory-card__counter">{likeLabel(post.likeCount)}</span>
+                <span className="memory-card__counter">{commentLabel(post.commentCount)}</span>
+                <span className="memory-card__counter">{chainLabel(post.descendantCount)}</span>
+              </span>
+            </span>
+            {canEditContent(people, post.authorId)
+              ? <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`}>Editar</Link>
+              : <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`} state={{ focus: "expense" }}>Editar gasto</Link>}
+          </ListItem>;
+        })}
       </List> : null}
   </div>;
   if (inShell) return body;
