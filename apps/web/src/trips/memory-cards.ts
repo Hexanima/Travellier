@@ -37,6 +37,12 @@ export function mergeCovers(previous: readonly PostCard[], next: readonly PostCa
   return kept ? merged : next as PostCard[];
 }
 
+/** Nombre accesible del enlace estirado de la tarjeta: el enlace ya no envuelve el texto, así que lo nombra con una línea del recuerdo. */
+export const cardLinkLabel = (description: string | null, max = 140): string => {
+  const clean = description?.replace(/\s+/g, " ").trim();
+  if (!clean) return "Ver recuerdo sin texto";
+  return `Ver recuerdo: ${clean.length > max ? `${clean.slice(0, max).trimEnd()}…` : clean}`;
+};
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 /** «Me gusta» es invariable, como en el detalle del recuerdo. */
 export const likeLabel = (count: number) => plural(count, "me gusta", "me gusta");

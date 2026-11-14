@@ -4,7 +4,7 @@ import { networkNotice } from "../api/index.js";
 import { Button, Feedback, List, ListItem, LoadingState } from "../components/index.js";
 import type { TripFailure } from "./trip-management-api.js";
 import type { PostCard, PostResponse, TripPostApi } from "./trip-post-api.js";
-import { cardOf, chainLabel, commentLabel, likeLabel, mergeCovers, type ListedMemory } from "./memory-cards.js";
+import { cardLinkLabel, cardOf, chainLabel, commentLabel, likeLabel, mergeCovers, type ListedMemory } from "./memory-cards.js";
 import { PostLink } from "./post-navigation.js";
 import { useRestorePosition } from "./use-restore-position.js";
 import { inheritNoBack, memoryAnchor } from "./post-origin.js";
@@ -202,16 +202,17 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
           const cover = post.cover;
           const failed = cover !== null && coverFailures.get(cover.id) === cover.url;
           return <ListItem className="memory-card" key={post.id} data-memory={post.id} tabIndex={-1}>
+            {/* Enlace estirado: hijo directo de la tarjeta (el único ancestro posicionado), así cubre su área entera y no solo el extracto. */}
+            <PostLink className="memory-card__link" tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
+              <span className="memory-card__link-label">{cardLinkLabel(post.description)}</span></PostLink>
             {post.rootActivity !== null ? <span className="memory-card__activity">{post.rootActivity.title}</span> : null}
             {cover !== null && !failed ? <span className="memory-card__cover">
               <img src={cover.url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => coverFailed(cover.id, cover.url)} />
             </span> : null}
             {failed ? <span className="memory-card__failed">Miniatura no disponible</span> : null}
-            {/* El degradado insinúa que el texto sigue; el recorte es de CSS (dos líneas) y el enlace cubre la tarjeta entera, que lleva al detalle. */}
+            {/* El degradado insinúa que el texto sigue y el recorte es de CSS (dos líneas): el enlace de la tarjeta no envuelve el texto. */}
             <span className="memory-card__excerpt">
-              <p className="itinerary-post-description memory-card__text">
-                <PostLink className="memory-card__link" tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
-                  {post.description ?? "Recuerdo sin texto."}</PostLink></p>
+              <p className="itinerary-post-description memory-card__text">{post.description ?? "Recuerdo sin texto."}</p>
               <span className="memory-card__fade" aria-hidden="true" />
             </span>
             <span className="memory-card__meta">

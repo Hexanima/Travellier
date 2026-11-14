@@ -85,6 +85,19 @@ describe("tarjetas del diario (T155)", () => {
     expect(meta?.textContent).toContain("Publicado");
     expect(meta?.querySelector(".memory-card__counters")).toBeTruthy();
   });
+  it("el enlace es hermano del contenido, no descendiente del parrafo recortado, y lleva su propio nombre accesible", async () => {
+    const container = await render([card(11, { description: "Primera linea\nSegunda linea", cover: cover(50), photoCount: 1 })]);
+    const item = cardOf(container, 11);
+    const link = item.querySelector<HTMLAnchorElement>("a.memory-card__link")!;
+    // El overlay estirado se resuelve contra la tarjeta: cualquier ancestro intermedio recortaria el area tocable al extracto.
+    expect(link.parentElement).toBe(item);
+    expect(link.closest(".memory-card__excerpt")).toBeNull();
+    expect(link.closest(".memory-card__text")).toBeNull();
+    expect(item.querySelector(".memory-card__text a")).toBeNull();
+    expect(link.querySelector(".memory-card__text, .memory-card__excerpt, img")).toBeNull();
+    expect(link.textContent).toContain("Ver recuerdo");
+    expect(item.querySelector(".memory-card__text")?.textContent).toBe("Primera linea\nSegunda linea");
+  });
   it("el enlace de la tarjeta lleva al detalle", async () => {
     const container = await render([card(11, { cover: cover(50), photoCount: 1 })]);
     const link = cardOf(container, 11).querySelector<HTMLAnchorElement>("a.memory-card__link")!;

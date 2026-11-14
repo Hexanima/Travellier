@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainLabel, commentLabel, coverStaleMarginMs, likeLabel, mergeCovers } from "./memory-cards.js";
+import { cardLinkLabel, chainLabel, commentLabel, coverStaleMarginMs, likeLabel, mergeCovers } from "./memory-cards.js";
 import { itineraryId } from "./itinerary-test-fixture.js";
 import type { PostCard } from "./trip-post-api.js";
 
@@ -60,5 +60,14 @@ describe("contadores de la tarjeta", () => {
     expect([likeLabel(0), likeLabel(1), likeLabel(2)]).toEqual(["0 me gusta", "1 me gusta", "2 me gusta"]);
     expect([commentLabel(0), commentLabel(1), commentLabel(2)]).toEqual(["0 comentarios", "1 comentario", "2 comentarios"]);
     expect([chainLabel(0), chainLabel(1), chainLabel(2)]).toEqual(["0 cadenas", "1 cadena", "2 cadenas"]);
+  });
+});
+
+describe("nombre accesible del enlace de la tarjeta", () => {
+  it("nombra el recuerdo en una línea y avisa cuando no tiene texto", () => {
+    expect(cardLinkLabel("Primera línea\n  Segunda  línea ")).toBe("Ver recuerdo: Primera línea Segunda línea");
+    expect(cardLinkLabel(null)).toBe("Ver recuerdo sin texto");
+    expect(cardLinkLabel("   ")).toBe("Ver recuerdo sin texto");
+    expect(cardLinkLabel("abcdef", 3)).toBe("Ver recuerdo: abc…");
   });
 });

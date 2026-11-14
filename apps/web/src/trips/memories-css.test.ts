@@ -307,20 +307,30 @@ describe("recuerdos: tarjeta del diario (T155)", () => {
     expect(fade).toContain("pointer-events: none");
     expect(fade).toContain("linear-gradient(to bottom, transparent, var(--ui-color-surface))");
   });
-  it("el enlace del extracto no rompe el recorte y cubre la tarjeta entera; Editar queda por encima", () => {
-    const inside = ruleBody(".memories-list .memory-card__text a");
-    expect(inside).toContain("display: inline");
-    expect(inside).toContain("min-height: 0");
-    const link = ruleBody(".memory-card__link");
+  it("el enlace es hijo directo de la tarjeta y cubre su area entera, sin ancestro posicionado en el medio; Editar queda por encima", () => {
+    // `inset: 0` se resuelve contra el ancestro posicionado mas cercano: el overlay tiene que colgar de .memory-card, no del extracto recortado.
+    const overlay = ".memory-card > .memory-card__link";
+    expect(css).toContain(`\n${overlay} {`);
+    const link = ruleBody(overlay);
+    expect(link).toContain("position: absolute");
+    expect(link).toContain("inset: 0");
     expect(link).toContain("color: inherit");
     expect(link).toContain("text-decoration: none");
-    const overlay = ruleBody(".memory-card__link::after");
-    expect(overlay).toContain("position: absolute");
-    expect(overlay).toContain("inset: 0");
+    expect(ruleBody(".memories-list > .memory-card")).toContain("position: relative");
+    // Ninguna regla del enlace admite otro padre que la tarjeta: asi no reaparece un contenedor posicionado (o con overflow) en el medio.
+    const selectors = css.split("\n").filter((line) => /\.memory-card__link(?![-\w])/.test(line) && line.includes(" {"))
+      .map((line) => line.slice(0, line.indexOf(" {")).trim());
+    expect(selectors.length).toBeGreaterThan(1);
+    for (const selector of selectors) expect(selector).toMatch(/^\.memory-card > \.memory-card__link(:[a-z-]+)?$/);
+    // El nombre accesible ya no lo da el texto del extracto: viaja en una etiqueta propia, oculta visualmente.
+    const label = ruleBody(".memory-card__link-label");
+    expect(label).toContain("position: absolute");
+    expect(label).toContain("clip-path: inset(50%)");
+    expect(label).not.toContain("display: none");
     const edit = ruleBody(".memory-card .trips-settings-link");
     expect(edit).toContain("position: relative");
     expect(edit).toContain("z-index: 1");
-    focus(ruleBody(".memory-card__link:focus-visible"));
+    focus(ruleBody(".memory-card > .memory-card__link:focus-visible"));
   });
   it("fecha y contadores comparten la fila final, atenuados y envolviendo en pantallas angostas", () => {
     const meta = ruleBody(".memory-card__meta");
