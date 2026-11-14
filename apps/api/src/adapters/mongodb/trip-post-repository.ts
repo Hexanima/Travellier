@@ -38,6 +38,14 @@ const createScope = (database: Db, tripId: ObjectId, session: ClientSession): Tr
   const photos = createPostPhotoStore(database.collection<PostPhotoDocument>("postPhotos"), tripId, session);
   const expenses = createPostExpenseStore(database.collection<PostExpenseDocument>("postExpenses"), tripId, session);
   const outbox = createOutboxStore(database, tripId, session);
+  const countByPost = async (name: "postLikes" | "comments", postIds: readonly ObjectId[]) => {
+    if (postIds.length === 0) return ok([]);
+    const rows = await database.collection(name).aggregate<{ _id: MongoObjectId; count: number }>([
+      { $match: { ...query, postId: { $in: postIds.map((postId) => new MongoObjectId(postId)) } } },
+      { $group: { _id: "$postId", count: { $sum: 1 } } },
+    ], options).toArray();
+    return ok(rows.map((row) => ({ postId: domainId(row._id), count: row.count })));
+  };
   const reference = async (name: "activities" | "transports", referenceId: ObjectId) => {
     const value = await database.collection(name).findOne({ ...query, _id: new MongoObjectId(referenceId) },
       { ...options, projection: { _id: 1, tripId: 1 } });
@@ -78,6 +86,10 @@ const createScope = (database: Db, tripId: ObjectId, session: ClientSession): Tr
       const { filter, sort } = childPostsQuery(mongoTripId, new MongoObjectId(postId));
       return ok((await posts.find(filter, options).sort(sort).toArray()).map(toPost));
     },
+    // One aggregation per collection and listing, grouped by postId: the $in uses postLikes.postId_userId_unique and
+    // comments.postId_createdAt, so no index is added. A post without rows is simply absent (the use case reads it as 0).
+    countPostLikesByPosts: (postIds) => countByPost("postLikes", postIds),
+    countCommentsByPosts: (postIds) => countByPost("comments", postIds),
     listPhotos: photos.listPhotos,
     listPhotosByPosts: photos.listPhotosByPosts,
     findPhoto: photos.findPhoto,

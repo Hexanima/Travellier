@@ -68,6 +68,7 @@ import {
   type UpdateTripPostPayload,
   type UpdateTripPostResult,
   type TripPostPayload,
+  type TripPostCard,
   type PostDetailPayload,
   type TripPostChainResult,
   type PhotoPayload,
@@ -175,7 +176,8 @@ export interface TripInvitationApi {
 
 export interface TripApi extends TripInvitationApi {
   createPost?: (payload: CreateTripPostPayload) => AsyncResult<CreateTripPostResult>;
-  listPosts?: (payload: TripPostPayload) => AsyncResult<Post[]>;
+  /** The diary with the card of each memory (counters, root activity and cover); the route keeps answering `{ posts: [...] }`. */
+  listPosts?: (payload: TripPostPayload) => AsyncResult<TripPostCard[]>;
   getPost?: (payload: PostDetailPayload) => AsyncResult<Post>;
   getPostChain?: (payload: PostDetailPayload) => AsyncResult<TripPostChainResult>;
   updatePost?: (payload: UpdateTripPostPayload) => AsyncResult<UpdateTripPostResult>;
