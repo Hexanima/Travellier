@@ -2,6 +2,8 @@ import { createActivity, type Activity } from "../../entities/activity.js";
 import type { ActivityConflict } from "../../entities/activity-conflict.js";
 import type { ActivityParticipation } from "../../entities/activity-participation.js";
 import { resolveActivityDayId } from "../../entities/activity-schedule.js";
+import { projectPostRoots } from "../../entities/post-chain-projection.js";
+import { countDescendantsByPost } from "../../entities/post-descendants.js";
 import { applyPostExpense, describePostExpense, parsePostExpenseInput, type PostExpense, type PostExpenseView, type PostExpensePlan } from "../../entities/post-expense.js";
 import { parsePhotoRemovals, planPhotoRemoval, type PostPhoto, type PostPhotoRef } from "../../entities/post-photo.js";
 import { isSameRequest } from "../../entities/post-save-request.js";
@@ -20,7 +22,7 @@ import type { UseCase } from "../../types/usecase.js";
 import { createObjectId, type ObjectId } from "../../value-objects/object-id.js";
 import { applyAuthorPlan, evaluatePlanChange } from "./agenda-plan-change.js";
 import { parsePhotoReferences } from "../../entities/post-photo.js";
-import { planPostPhotos, registerPostPhotos, verifyOptionalPhotoUploads } from "./manage-post-photos.js";
+import { planPostPhotos, registerPostPhotos, signPhotos, verifyOptionalPhotoUploads, type PostPhotoView } from "./manage-post-photos.js";
 import { emitToMembers, type MemberNotification } from "./notification-emission.js";
 
 export interface TripPostPayload { tripId: ObjectId; authenticatedUserId: ObjectId }
@@ -87,6 +89,20 @@ export interface TripPostChainResult {
   /** Saved expense of the post (with derived completeness and former members); the key is absent when the post has none. */
   expense?: PostExpenseView;
 }
+/**
+ * One memory as the diary lists it (T155): the post plus what its card shows. The counters are exact at the time of the read
+ * (`descendantCount` covers the whole chain under the post, not only its direct children) and `cover` is the first photo of the post
+ * with a short-lived signed URL. Without object storage `cover` is null and the counts are still exact: the listing never fails for it.
+ */
+export type TripPostCard = Post & {
+  likeCount: number;
+  commentCount: number;
+  descendantCount: number;
+  photoCount: number;
+  /** Activity at the root of the chain (the itinerary rule), null when the chain has none or it no longer exists. */
+  rootActivity: { id: ObjectId; title: string } | null;
+  cover: { id: ObjectId; order: number; url: string; expiresAt: Date } | null;
+};
 /** An expense plan with the current members among the users it names (to derive `formerMemberIds` after the write). */
 type PlannedExpense = PostExpensePlan & { memberIds: ObjectId[] };
 interface Dependencies { posts: TripPostPort }
@@ -94,6 +110,8 @@ interface Dependencies { posts: TripPostPort }
 interface PhotoDependencies { storage?: ObjectStoragePort }
 interface CreationDependencies extends Dependencies, PhotoDependencies { createId: () => ObjectId; now: () => Date }
 interface UpdateDependencies extends Dependencies, PhotoDependencies { createId?: () => ObjectId; now?: () => Date }
+/** `storage` and `now` are only needed to sign the cover of each card: without them the listing answers `cover: null`. */
+interface ListDependencies extends Dependencies, PhotoDependencies { now?: () => Date }
 
 /** Builds and validates the spontaneous activity (day derived when omitted, duration and window checked); never writes. */
 const buildNewActivity = async (scope: TripPostScope, trip: { id: ObjectId }, input: { tripId: ObjectId; authenticatedUserId: ObjectId;
@@ -526,14 +544,67 @@ export const linkTripPostToNewActivity: UseCase<CreationDependencies, LinkTripPo
   },
 };
 
-export const listTripPosts: UseCase<Dependencies, TripPostPayload, Post[], TaggedError> = {
-  execute: ({ posts }, payload) => posts.withReadSnapshot(payload.tripId, async (scope) => {
-    const trip = await authorize(scope, payload);
-    if (!trip.ok) return trip;
-    const result = await scope.list();
-    return result.ok ? ok(result.value.filter((p) => p.tripId === payload.tripId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))) : result;
-  }),
+/**
+ * The diary of the Trip, newest publication first, with the card of each memory (T155). Everything the cards need is read in the same
+ * snapshot: two aggregations for the likes and the comments of the whole listing, the chains counted in memory over the posts already
+ * read, the root activity projected with the itinerary rule and the first photo of each post. The covers are signed after the snapshot
+ * (signing talks to nobody), so the read holds no session while it happens.
+ */
+export const listTripPosts: UseCase<ListDependencies, TripPostPayload, TripPostCard[], TaggedError> = {
+  execute: async ({ posts, storage, now }, payload) => {
+    const found = await posts.withReadSnapshot(payload.tripId, async (scope) => {
+      const trip = await authorize(scope, payload);
+      if (!trip.ok) return trip;
+      const listed = await scope.list();
+      if (!listed.ok) return listed;
+      const tripPosts = listed.value.filter((p) => p.tripId === payload.tripId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+      const ids = tripPosts.map((post) => post.id);
+      const likes = await scope.countPostLikesByPosts(ids);
+      if (!likes.ok) return likes;
+      const comments = await scope.countCommentsByPosts(ids);
+      if (!comments.ok) return comments;
+      const activities = await scope.listActivities();
+      if (!activities.ok) return activities;
+      const transportIds = await scope.listTransportIds();
+      if (!transportIds.ok) return transportIds;
+      const photos = ids.length === 0 ? ok([] as PostPhoto[]) : await scope.listPhotosByPosts(ids);
+      if (!photos.ok) return photos;
+      const titles = new Map(activities.value.filter((activity) => activity.tripId === payload.tripId)
+        .map((activity) => [activity.id, activity.title] as const));
+      const roots = projectPostRoots(tripPosts, new Set(titles.keys()), new Set(transportIds.value));
+      const descendants = countDescendantsByPost(tripPosts);
+      const photoCounts = new Map<ObjectId, number>(ids.map((id) => [id, 0]));
+      const covers = new Map<ObjectId, PostPhoto>();
+      for (const photo of photos.value) {
+        if (photo.tripId !== payload.tripId || !photoCounts.has(photo.postId)) continue;
+        photoCounts.set(photo.postId, photoCounts.get(photo.postId)! + 1);
+        const cover = covers.get(photo.postId);
+        if (cover === undefined || photo.order < cover.order) covers.set(photo.postId, photo);
+      }
+      const byPost = (rows: readonly { postId: ObjectId; count: number }[]) => new Map(rows.map((row) => [row.postId, row.count] as const));
+      const likesByPost = byPost(likes.value), commentsByPost = byPost(comments.value);
+      return ok(tripPosts.map((post) => {
+        const activityId = roots.get(post.id)?.activityId ?? null;
+        const title = activityId === null ? undefined : titles.get(activityId);
+        return { post, cover: covers.get(post.id), counts: {
+          likeCount: likesByPost.get(post.id) ?? 0, commentCount: commentsByPost.get(post.id) ?? 0,
+          descendantCount: descendants.get(post.id) ?? 0, photoCount: photoCounts.get(post.id) ?? 0,
+          rootActivity: activityId !== null && title !== undefined ? { id: activityId, title } : null } };
+      }));
+    });
+    if (!found.ok) return found;
+    const withCover = found.value.filter((entry): entry is typeof entry & { cover: PostPhoto } => entry.cover !== undefined);
+    const signed = storage === undefined ? ok([] as PostPhotoView[])
+      : await signPhotos(storage, now ?? (() => new Date()), withCover.map((entry) => entry.cover));
+    if (!signed.ok) return signed;
+    const views = new Map(signed.value.map((view) => [view.id, view] as const));
+    return ok(found.value.map(({ post, cover, counts }) => {
+      const view = cover === undefined ? undefined : views.get(cover.id);
+      return { ...post, ...counts,
+        cover: cover === undefined || view === undefined ? null : { id: cover.id, order: cover.order, url: view.url, expiresAt: view.expiresAt } };
+    }));
+  },
 };
 
 export const getTripPost: UseCase<Dependencies, PostDetailPayload, Post, TaggedError> = {

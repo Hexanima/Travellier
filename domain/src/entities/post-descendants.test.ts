@@ -11,7 +11,7 @@ const id = (n: number): ObjectId => {
 const tripId = id(1);
 const post = (n: number, parent: number | null): Post => ({ id: id(n), tripId, authorId: id(2),
   createdAt: new Date("2026-10-04T12:00:00.000Z"), description: "Recuerdo", mapsUrl: null,
-  activityId: null, parentPostId: parent === null ? null : id(parent) });
+  activityId: null, transportId: null, parentPostId: parent === null ? null : id(parent) });
 
 describe("countDescendantsByPost", () => {
   it("counts direct children", () => {
