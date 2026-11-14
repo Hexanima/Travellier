@@ -342,6 +342,20 @@ describe("post persistence and transactions", () => {
         comments: { [first.toHexString()]: 2, [second.toHexString()]: 1 } });
     });
 
+    it("runs both $in aggregations through postLikes.postId_userId_unique and comments.postId_createdAt", async () => {
+      const [first, second] = [await seedPost(), await seedPost()];
+      await like(first, f.actor); await like(second, new ObjectId()); await comment(first); await comment(second);
+      // The same $match/$group the repository builds for the counters of the cards.
+      const pipeline = [{ $match: { tripId: f.trip, postId: { $in: [first, second] } } }, { $group: { _id: "$postId", count: { $sum: 1 } } }];
+      const planOf = async (name: "postLikes" | "comments") =>
+        JSON.stringify(await f.db.collection(name).aggregate(pipeline).explain("queryPlanner"));
+      const likePlan = await planOf("postLikes"), commentPlan = await planOf("comments");
+      expect(likePlan).toContain('"indexName":"postId_userId_unique"');
+      expect(likePlan).not.toContain("COLLSCAN");
+      expect(commentPlan).toContain('"indexName":"postId_createdAt"');
+      expect(commentPlan).not.toContain("COLLSCAN");
+    });
+
     it("keeps counting the like of a former member and never counts likes of comments", async () => {
       const post = await seedPost(), gone = new ObjectId();
       await f.db.collection("tripMembers").insertOne({ tripId: f.trip, userId: gone, role: "participant", joinedAt: new Date() });

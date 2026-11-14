@@ -87,7 +87,8 @@ const createScope = (database: Db, tripId: ObjectId, session: ClientSession): Tr
       return ok((await posts.find(filter, options).sort(sort).toArray()).map(toPost));
     },
     // One aggregation per collection and listing, grouped by postId: the $in uses postLikes.postId_userId_unique and
-    // comments.postId_createdAt, so no index is added. A post without rows is simply absent (the use case reads it as 0).
+    // comments.postId_createdAt (both checked by explain in post-persistence tests), so no index is added. A post without rows is
+    // simply absent (the use case reads it as 0).
     countPostLikesByPosts: (postIds) => countByPost("postLikes", postIds),
     countCommentsByPosts: (postIds) => countByPost("comments", postIds),
     listPhotos: photos.listPhotos,
