@@ -221,6 +221,11 @@ describe("recuerdos: carrusel de fotos del detalle", () => {
     expect(img).toContain("border-radius: var(--ui-radius-control)");
     expect(img).toContain("background: var(--ui-color-soft)");
   });
+  it("la sección deja el ritmo de 16px antes de las pestañas, con token de espaciado", () => {
+    const body = ruleBody(".memory-photos");
+    expect(body).toContain("margin-bottom: var(--ui-space-4)");
+    expect(body).not.toMatch(/margin-bottom:\s*\d/);
+  });
   it("la foto fallida conserva la altura del marco y su boton mide 44px", () => {
     const failed = ruleBody(".memory-photos__failed");
     expect(failed).toContain("height: 240px");

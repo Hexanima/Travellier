@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, LoadingState } from "../components/index.js";
+import { Button, Feedback } from "../components/index.js";
 import type { TripFailure } from "./trip-management-api.js";
 import type { PublishedPhoto, TripPhotoApi } from "./trip-photo-api.js";
 import "./itinerary.css";
@@ -24,7 +25,8 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [renewFailed, setRenewFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [index, setIndex] = useState(0);
+  /** La foto visible vive fuera del render: desplazarse no tiene que volver a dibujar el carril. */
+  const index = useRef(0);
   const track = useRef<HTMLUListElement>(null);
   const alive = useRef(true);
   /** Las fotos vigentes fuera del render: la renovación asincrónica las compara con lo que trae. */
@@ -47,7 +49,7 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
           const ordered = byOrder(result.value);
           current.current = ordered;
           setState({ kind: "ready", items: ordered });
-          setFailed(new Set()); setRenewFailed(false); setIndex(0);
+          setFailed(new Set()); setRenewFailed(false); index.current = 0;
         } else setState({ kind: "error", error: result.error });
       } catch {
         if (!cancelled) setState({ kind: "error", error: { kind: "network" } });
@@ -117,14 +119,14 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
   const move = (target: number) => {
     const node = track.current;
     const clamped = Math.max(0, Math.min(target, items.length - 1));
-    if (clamped === index) return;
-    setIndex(clamped);
+    if (clamped === index.current) return;
+    index.current = clamped;
     const item = node?.children.item(clamped);
     // jsdom no implementa scrollTo: el contrato de scroll-snap se verifica en navegador.
     if (node && item instanceof HTMLElement && typeof node.scrollTo === "function") node.scrollTo({ left: item.offsetLeft - node.offsetLeft });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
-    const target = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1
+    const target = event.key === "ArrowRight" ? index.current + 1 : event.key === "ArrowLeft" ? index.current - 1
       : event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : undefined;
     if (target === undefined) return;
     event.preventDefault();
@@ -141,10 +143,11 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
       const value = Math.abs(child.offsetLeft - node.offsetLeft - node.scrollLeft);
       if (value < distance) { distance = value; best = position; }
     });
-    setIndex(best);
+    index.current = best;
   };
 
-  if (state.kind === "ready" && items.length === 0) return null;
+  // Mientras no se sabe si el recuerdo tiene fotos no se dibuja nada: la mayoría son solo texto y una sección «Fotos» que aparece y desaparece molesta.
+  if (state.kind === "loading" || (state.kind === "ready" && items.length === 0)) return null;
   const error = state.kind === "error" ? state.error : undefined;
   const unavailable = error !== undefined && ["not-found", "forbidden"].includes(error.kind);
   const errorText = error === undefined ? undefined
@@ -154,10 +157,11 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
   const name = (position: number) => `Foto ${position + 1} de ${items.length}`;
   return <section className="activity-detail memory-photos" aria-labelledby="memory-photos-title">
     <h2 id="memory-photos-title">Fotos</h2>
-    {state.kind === "loading" ? <LoadingState label="Cargando fotos…" /> : null}
     {errorText ? <div className="trips-state">
       <Feedback variant="error">{errorText}</Feedback>
-      {unavailable || error?.kind === "unauthorized" ? null : <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button>}
+      {unavailable ? null
+        : error?.kind === "unauthorized" ? <Link to="/login">Iniciar sesión</Link>
+        : <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button>}
     </div> : null}
     {renewFailed ? <div className="trips-state">
       <Feedback variant="error">{renewFailure}</Feedback>

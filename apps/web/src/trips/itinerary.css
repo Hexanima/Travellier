@@ -188,7 +188,7 @@
 .activity-memories__list img { display: block; flex: none; width: 64px; height: 64px; object-fit: cover; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); }
 .activity-memories__failed { display: grid; flex: none; place-items: center; width: 64px; height: 64px; padding: 4px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); color: var(--ui-color-muted); font-size: .75rem; line-height: 1rem; text-align: center; overflow-wrap: anywhere; }
 /* Carrusel de fotos del detalle del recuerdo: una foto por vista, con snapping horizontal contenido. */
-.memory-photos { min-width: 0; }
+.memory-photos { min-width: 0; margin-bottom: var(--ui-space-4); }
 .memory-photos__track { display: flex; gap: 12px; min-width: 0; max-width: 100%; margin: 0; padding: 0; list-style: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .memory-photos__track:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .memory-photos__item { flex: 0 0 100%; min-width: 0; list-style: none; scroll-snap-align: start; scroll-snap-stop: always; }

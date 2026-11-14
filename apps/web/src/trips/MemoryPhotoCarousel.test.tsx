@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { MemoryPhotoCarousel } from "./MemoryPhotoCarousel.js";
 import { itineraryId } from "./itinerary-test-fixture.js";
 import type { PublishedPhoto } from "./trip-photo-api.js";
@@ -17,7 +18,7 @@ const photo = (n: number, order: number, url = `https://example.test/${n}.jpg`):
 async function render(list: ReturnType<typeof vi.fn>, now?: () => number) {
   const container = document.createElement("div"); document.body.append(container);
   const root = createRoot(container); roots.push(root);
-  await act(async () => root.render(<MemoryPhotoCarousel tripId={tripId} postId={postId} list={list as never} {...(now ? { now } : {})} />));
+  await act(async () => root.render(<MemoryRouter><MemoryPhotoCarousel tripId={tripId} postId={postId} list={list as never} {...(now ? { now } : {})} /></MemoryRouter>));
   return container;
 }
 const click = async (element: Element | null | undefined) => { expect(element).toBeTruthy(); await act(async () => element!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }))); };
@@ -81,6 +82,36 @@ describe("MemoryPhotoCarousel", () => {
     await act(async () => image.dispatchEvent(new Event("error", { bubbles: false })));
     expect(list).toHaveBeenCalledTimes(2);
     expect(container.querySelector<HTMLImageElement>(".memory-photos__item img")?.getAttribute("src")).toBe("https://example.test/new.jpg");
+  });
+  it("mientras la petición está en vuelo no renderiza la sección Fotos", async () => {
+    let settle: (value: unknown) => void = () => {};
+    const list = vi.fn().mockReturnValue(new Promise((resolve) => { settle = resolve; }));
+    const container = await render(list);
+    expect(byText(container, "h2", "Fotos")).toBeUndefined();
+    expect(container.querySelector("section")).toBeNull();
+    await act(async () => { settle(ok([photo(30, 0)])); });
+    expect(byText(container, "h2", "Fotos")).toBeTruthy();
+  });
+  it("un recuerdo ajeno o inexistente explica la falta de acceso y no ofrece reintento", async () => {
+    for (const kind of ["not-found", "forbidden"] as const) {
+      const container = await render(vi.fn().mockResolvedValue({ ok: false, error: { kind } }));
+      expect(container.textContent).toContain("Las fotos de este recuerdo no están disponibles para tu cuenta.");
+      expect(byText(container, "button", "Reintentar")).toBeUndefined();
+    }
+  });
+  it("con la sesión vencida avisa y ofrece iniciar sesión, sin reintento", async () => {
+    const container = await render(vi.fn().mockResolvedValue({ ok: false, error: { kind: "unauthorized" } }));
+    expect(container.textContent).toContain("Tu sesión venció. Volvé a iniciar sesión.");
+    expect(byText(container, "button", "Reintentar")).toBeUndefined();
+    const link = byText(container, "a", "Iniciar sesión");
+    expect(link?.getAttribute("href")).toBe("/login");
+  });
+  it("un desplazamiento manual deja las flechas donde quedó la vista", async () => {
+    const container = await render(vi.fn().mockResolvedValue(ok([photo(30, 0), photo(31, 1), photo(32, 2)])));
+    const { node, calls } = layout(container);
+    await act(async () => { node.scrollLeft = 600; node.dispatchEvent(new Event("scroll", { bubbles: false })); });
+    await press(node, "ArrowLeft");
+    expect(calls.map((item) => item.left)).toEqual([300]);
   });
   it("una foto que sigue fallando tras renovar muestra el reintento de la imagen", async () => {
     const list = vi.fn().mockResolvedValue(ok([photo(30, 0, "https://example.test/same.jpg")]));
