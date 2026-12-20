@@ -282,7 +282,7 @@ describe("T104 compositor, cadenas, fotos y gasto (cliente conectado)", () => {
     // Recarga: app nueva con la sesion guardada; los borradores viven solo en memoria.
     await open(group.owner, memories());
     await waitForText("Recarga tras fallo");
-    expect((text().match(/Recarga tras fallo/g) ?? []).length).toBe(1);
+    expect(Array.from(document.querySelectorAll(".memory-card__text")).filter((item) => item.textContent === "Recarga tras fallo")).toHaveLength(1);
     const posts = await postsWith("Recarga tras fallo");
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ parentPostId: new ObjectId(parentForRetries) });

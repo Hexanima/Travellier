@@ -75,7 +75,8 @@ describe("TransportForm", () => {
       await submit(container);
       expect(updateTransport).toHaveBeenLastCalledWith(tripId, destinationId, transportId,
         expect.objectContaining({ departureAt: current.departureAt, arrivalAt: current.arrivalAt, details: current.details }));
-      expect(container.textContent).toContain(openingZone);
+      // La zona se conserva, pero no se muestra su nombre técnico: lo prueban los horarios de abajo.
+      expect(container.textContent).not.toContain(openingZone);
       expect(container.querySelector('[name="departureAt"]')).toHaveProperty("value", "2026-10-04T03:00");
       process.env.TZ = "Asia/Tokyo";
       await setField(container, "step-line-0", "2");
@@ -403,7 +404,7 @@ describe("TransportForm cost amounts", () => {
     const { container } = await render();
     expect(costField(container).type).toBe("text");
     expect(costField(container).getAttribute("inputmode")).toBe("decimal");
-    expect(container.textContent).toContain("999.999.999.999,99");
+    expect(container.textContent).toContain("Hasta 2 decimales, por ejemplo 12,50.");
   });
   it.each([["0", "Ingresá un costo mayor a cero"], ["1000000000000", "El costo no puede superar 999.999.999.999,99"]])("does not send %s and shows the error on the field", async (cost, message) => {
     const { container, createTransport } = await render();

@@ -523,3 +523,35 @@ describe("TripJourneyScreen", () => {
     });
   });
 });
+
+describe("tramos: resumen y formulario", () => {
+  const toggles = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLButtonElement>(".journey-summary > button"));
+  const panel = (button: HTMLButtonElement) => document.getElementById(button.getAttribute("aria-controls")!)!;
+  it("con transportes cargados muestra el resumen y abre el formulario al editar, sin perder lo escrito al plegarlo", async () => {
+    const { container } = await render({ transports: sameDestination() });
+    expect(container.querySelector(".journey-summary")?.textContent).toContain("Auto · A → B");
+    const edit = toggles(container)[0]!;
+    expect(edit.textContent).toBe("Editar la llegada"); expect(panel(edit).hidden).toBe(true);
+    await act(async () => edit.click());
+    expect(edit.textContent).toBe("Cerrar"); expect(edit.getAttribute("aria-expanded")).toBe("true"); expect(panel(edit).hidden).toBe(false);
+    await change(panel(edit).querySelector("form")!, "arrivalPlace", "Otro lugar");
+    await act(async () => edit.click()); await act(async () => edit.click());
+    expect((panel(edit).querySelector('[name="arrivalPlace"]') as HTMLInputElement).value).toBe("Otro lugar");
+  });
+  it("en un viaje sin transportes abre solo la primera llegada", async () => {
+    const { container } = await render({ destinations: [first, second] });
+    expect(toggles(container).map((button) => button.textContent)).toEqual(["Cerrar", "Agregar la salida", "Agregar la llegada", "Agregar la salida"]);
+  });
+  it("al guardar vuelve al resumen y lo dice", async () => {
+    const { container, updateTransport } = await render({ transports: sameDestination() });
+    const edit = toggles(container)[0]!;
+    await act(async () => edit.click());
+    await change(panel(edit).querySelector("form")!, "arrivalPlace", "Centro");
+    await submit(panel(edit).querySelector("form")!);
+    expect(updateTransport).toHaveBeenCalledTimes(1);
+    expect(panel(edit).hidden).toBe(true);
+    expect(container.querySelector(".journey-summary")?.textContent).toContain("A → Centro");
+    expect(container.querySelector(".journey-summary__saved")?.textContent).toBe("Cambios guardados");
+    expect(document.activeElement).toBe(edit);
+  });
+});

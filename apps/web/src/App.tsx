@@ -28,6 +28,8 @@ import { ProfileScreen } from './profile/ProfileScreen.js'
 import { PushNotices } from './push/PushNotices.js'
 import { createPushDeviceApi, type PushDeviceApi } from './push/push-device-api.js'
 import { createPushDeviceService, type PushDeviceService } from './push/push-device-service.js'
+import { BottomNav } from './navigation/BottomNav.js'
+import { hasBottomNav } from './navigation/bottom-nav-places.js'
 import { accountIdFromAccessToken } from './calendar/calendar-account.js'
 import { createCalendarRefStore } from './calendar/calendar-ref-store.js'
 import { createCalendarSyncService, type CalendarSyncService } from './calendar/calendar-sync-service.js'
@@ -302,6 +304,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   const tripParticipations = useMemo<TripParticipationApi | undefined>(() => activeParticipations ? ({
     get: activeParticipations.get ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     set: activeParticipations.set ?? (async () => ({ ok: false, error: { kind: 'server' } })),
+    ...(activeParticipations.attendance ? { attendance: activeParticipations.attendance } : {}),
   }) : undefined, [activeParticipations])
   const tripActivities = useMemo<TripActivityApi>(() => ({
     create: activeActivities?.create ?? (async () => ({ ok: false, error: { kind: 'server' } })),
@@ -444,6 +447,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     navigate(invitationDestination(latestLocation.current.state) ?? '/trips', { replace: true, ...inheritNoBack(latestLocation.current) })
   }
 
+  // Los avisos traen solo ids: los nombres salen de lo que esta persona ya puede leer de cada viaje.
+  const noticeSources = useMemo(() => ({ trips: tripManagement, members: tripMembers, itinerary: tripItinerary }), [tripManagement, tripMembers, tripItinerary])
   const onLocalLogout = async () => {
     sessionRevision.current += 1
     opener.current?.discard()
@@ -478,7 +483,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/invite/:code" element={<InviteRoute sessionReady={sessionReady} hasSession={hasSession} trips={activeTrips} push={activePush} />} />
         <Route path="/trips" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripsListScreen trips={tripManagement} onLocalLogout={onLocalLogout} />
+            <TripsListScreen trips={tripManagement} />
           </TripRoute>
         } />
         <Route path="/trips/new" element={
@@ -539,14 +544,14 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         </Route>
         <Route path="/notifications" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <NotificationsScreen notifications={tripNotifications} refreshSignal={noticeSignal} />
+            <NotificationsScreen notifications={tripNotifications} refreshSignal={noticeSignal} sources={noticeSources} />
           </TripRoute>
         } />
         <Route path="/profile" element={
           !sessionReady
             ? <main className="app-shell"><LoadingState label="Restaurando sesión…" /></main>
             : hasSession
-              ? <ProfileScreen auth={activeAuth} push={activePush} />
+              ? <ProfileScreen auth={activeAuth} push={activePush} onLocalLogout={onLocalLogout} />
               : <LoginRedirect />
         } />
         {/* Links without a screen of their own (`/verify`, anything unknown): there is no public web, so they land on Mis viajes or on the login. */}
@@ -554,6 +559,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/verify/*" element={<NoScreen sessionReady={sessionReady} hasSession={hasSession} />} />
         <Route path="*" element={<NoScreen sessionReady={sessionReady} hasSession={hasSession} />} />
       </Routes>
+      {sessionReady && hasSession && hasBottomNav(location.pathname)
+        ? <BottomNav key={noticeSignal} notifications={tripNotifications} account={accountIdFromAccessToken(session.current?.accessToken) ?? undefined} /> : null}
       </BackNavigationProvider>
       </ExternalLinkContext.Provider>
     </>

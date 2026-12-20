@@ -49,7 +49,9 @@ export type PostSummary = { id: string; authorId: string; createdAt: string; des
  */
 export type ParentPostSummary = PostSummary & { thumbnail: { id: string; order: number; url: string; expiresAt: string } | null };
 /** `parent` is the immediate parent (null when absent or not visible); `children` are only the direct children, newest first. */
-export type PostDetail = { post: PostResponse; parent: ParentPostSummary | null; children: PostSummary[]; rootActivityId: string | null; expense?: SavedExpenseView;
+export type PostDetail = { post: PostResponse; parent: ParentPostSummary | null; children: PostSummary[]; rootActivityId: string | null;
+  /** Name of that activity; absent when there is none, it was deleted or the server did not send it. */
+  rootActivityTitle?: string; expense?: SavedExpenseView;
   /** The detail carried an expense that could not be read: the rest of the detail is still valid, but the stored lists are unknown. */
   expenseUnreadable?: true };
 export type TripPostApi = {
@@ -245,6 +247,7 @@ export const createTripPostApi = (client: Pick<HttpClient, "get" | "post" | "pat
     const rawExpense = result.value.expense;
     const expense = rawExpense === undefined ? undefined : parseExpenseView(rawExpense, tripId, postId);
     return { ok: true, value: { post, parent, children: children.sort(newestFirst), rootActivityId: id(rootActivityId) ? rootActivityId : null,
+      ...(id(rootActivityId) && typeof result.value.rootActivityTitle === "string" && result.value.rootActivityTitle.trim() !== "" ? { rootActivityTitle: result.value.rootActivityTitle } : {}),
       ...(expense ? { expense } : {}), ...(rawExpense !== undefined && !expense ? { expenseUnreadable: true as const } : {}) } };
   },
   create: async (tripId, input, confirmation) => single(await client.post<unknown>(path(tripId), body(input, confirmation, "create")), tripId, undefined, input.newActivity !== undefined, carriesExpense(input)),

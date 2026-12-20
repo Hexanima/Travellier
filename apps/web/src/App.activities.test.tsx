@@ -81,9 +81,9 @@ describe("App activity integration", () => {
     const patch = fetch.mock.calls.find(([, request]) => request?.method === "PATCH")!;
     expect(JSON.parse(patch[1].body)).toEqual({ durationMinutes: 90 });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"]`)?.textContent).toContain("Duración 1 h 30 min");
+    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"]`)?.textContent).toContain("1 h 30 min");
     await click(container, "Paseo por el centro");
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Duración: 1 h 30 min");
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("1 h 30 min");
   });
   it("redirects to login when the shared session expires during creation", async () => {
     const fetch = vi.fn().mockImplementation(async (url: string, request: RequestInit) => {

@@ -5,7 +5,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   error?: boolean;
   loading?: boolean;
   loadingLabel?: string;
-  variant?: "primary" | "secondary";
+  /** `quiet`: sin relleno ni borde, para acciones que acompañan un contenido. */
+  variant?: "primary" | "secondary" | "quiet";
 }
 
 export function Button({
@@ -23,7 +24,7 @@ export function Button({
     <button
       {...props}
       type={type}
-      className={["ui-button", variant === "secondary" && "ui-button--secondary", className].filter(Boolean).join(" ")}
+      className={["ui-button", variant !== "primary" && `ui-button--${variant}`, className].filter(Boolean).join(" ")}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       data-error={error || undefined}

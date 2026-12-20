@@ -55,9 +55,10 @@ describe("Grupo: insignias de rol", () => {
     expect(roles.map((item) => item.classList.contains("role-badge--owner"))).toEqual([true, false, false]);
   });
 
-  it("el primer hijo de cada fila sigue siendo el nombre y «Gestionar» es secundario", async () => {
+  it("cada fila muestra avatar y nombre, y «Gestionar» es secundario", async () => {
     await mount("owner");
-    expect(Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.firstElementChild?.textContent)).toEqual(["Nico (vos)", "Bea", "Ana"]);
+    expect(Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.querySelector(".trip-member-name")?.textContent)).toEqual(["Nico (vos)", "Bea", "Ana"]);
+    expect(document.querySelectorAll(".trip-member-item .ui-avatar")).toHaveLength(3);
     const manage = document.querySelector('[aria-label="Gestionar a Ana"]');
     expect(manage?.textContent).toBe("Gestionar");
     expect(manage?.classList.contains("ui-button--secondary")).toBe(true);

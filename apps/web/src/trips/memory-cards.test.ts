@@ -59,7 +59,7 @@ describe("contadores de la tarjeta", () => {
   it("usa el plural correcto y las etiquetas que ya usa la app", () => {
     expect([likeLabel(0), likeLabel(1), likeLabel(2)]).toEqual(["0 me gusta", "1 me gusta", "2 me gusta"]);
     expect([commentLabel(0), commentLabel(1), commentLabel(2)]).toEqual(["0 comentarios", "1 comentario", "2 comentarios"]);
-    expect([chainLabel(0), chainLabel(1), chainLabel(2)]).toEqual(["0 cadenas", "1 cadena", "2 cadenas"]);
+    expect([chainLabel(0), chainLabel(1), chainLabel(2)]).toEqual(["0 continuaciones", "1 continuación", "2 continuaciones"]);
   });
 });
 

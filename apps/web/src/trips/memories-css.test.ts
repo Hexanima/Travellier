@@ -167,12 +167,10 @@ describe("recuerdos de actividad y cadenas", () => {
     expect(hover).toContain("color: var(--ui-color-brand)");
     focus(ruleBody(".memory-tab.ui-button:focus-visible"));
   });
-  it("el recuerdo anterior es una fila compacta soft con texto de marca", () => {
+  it("el recuerdo anterior es una sola minitarjeta, sin un segundo recuadro alrededor", () => {
     const parent = ruleBody(".memory-parent");
-    expect(parent).toContain("min-height: 80px");
-    expect(parent).toContain("padding: 12px");
-    expect(parent).toContain("border-radius: var(--ui-radius-control)");
-    expect(parent).toContain("background: var(--ui-color-soft)");
+    expect(parent).not.toMatch(/padding|background|border/);
+    expect(ruleBody(".memory-parent-card")).toContain("background: var(--ui-color-soft)");
     expect(parent).toContain("color: var(--ui-color-brand)");
     focus(ruleBody(".memory-parent__excerpt:focus-visible"));
     const excerpt = ruleBody(".memory-parent__excerpt");
@@ -206,8 +204,8 @@ describe("recuerdos de actividad y cadenas", () => {
     expect(thumb).toContain("object-fit: cover");
     expect(thumb).toContain("border-radius: var(--ui-radius-control)");
   });
-  it("los comentarios van en tarjetas y las continuaciones como filas con divisor", () => {
-    expect(ruleBody(".comment-item")).toContain("border: 1px solid var(--ui-color-border)");
+  it("los comentarios y las continuaciones van como filas con divisor", () => {
+    expect(ruleBody(".comment-item")).toContain("border-width: 0 0 1px");
     expect(ruleBody(".itinerary-posts > .itinerary-nested-post")).toContain("border-top: 1px solid var(--ui-color-border)");
   });
   it("los extractos largos no ensanchan la lista", () => {
@@ -326,8 +324,8 @@ describe("recuerdos: tarjeta del diario (T155)", () => {
     expect(text).toContain("line-height: 1.5rem");
     const excerpt = ruleBody(".memory-card__excerpt");
     expect(excerpt).toContain("position: relative");
-    // Dos lineas reservadas: el degradado solo difumina texto cuando hay una segunda linea escrita.
-    expect(excerpt).toContain("min-height: 3rem");
+    // Sin alto reservado: el degradado solo se dibuja cuando el texto no entra (MemoryExcerpt).
+    expect(excerpt).not.toContain("min-height");
     const fade = ruleBody(".memory-card__fade");
     expect(fade).toContain("position: absolute");
     expect(fade).toContain("pointer-events: none");

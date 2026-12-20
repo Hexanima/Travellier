@@ -30,6 +30,10 @@
 .expense-split .split-rows .expense-split__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-control); background: var(--ui-color-surface); min-width: 0; }
 .expense-split .split-person { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
 .expense-split .expense-split__row .ui-control { min-width: 0; }
+/* La forma del reparto («Resto en partes iguales») necesita el ancho completo: en media columna se cortaba. */
+.expense-split .expense-split__row > select:not(:has(+ input)) { grid-column: 1 / -1; }
+.expense-split .expense-split__row > select:not(:has(+ input)) ~ .ui-button { grid-column: 2; }
+.trip-balance .trips-panel > section + section { margin-top: 16px; }
 .expense-split .expense-split__row > .itinerary-secondary { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .expense-split .expense-split__row .ui-field__error { grid-column: 1 / -1; }
 .expense-split .expense-split__row .ui-button { grid-column: 1 / -1; justify-self: end; min-height: 44px; }

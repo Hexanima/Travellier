@@ -205,8 +205,10 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
     it("el aviso de un integrante nuevo abre el grupo y el de un recuerdo nuevo abre su detalle, con vuelta a los avisos", async () => {
       const mate = expectOk(await group.call(group.admin, "POST", `${trip()}/posts`, { description: "Mate del paseo", activityId: almuerzo }), 201).json.post.id as string;
       await noticeCenter(group.owner);
-      await waitForText("Se sumó un integrante nuevo");
-      await waitForText("Hay un recuerdo nuevo");
+      // Los avisos traen solo ids: los nombres salen de lo que el titular puede leer de su viaje.
+      await waitForText("se sumó al viaje");
+      await waitForText("publicó un recuerdo");
+      await waitForText("«Mate del paseo»");
       await clickLink("Ver integrantes");
       await waitFor(() => currentPath() === members(), "grupo");
       await waitForText("Miembros e invitación");
@@ -216,7 +218,8 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
       await clickLink("Abrir recuerdo");
       await waitFor(() => currentPath() === `${trip()}/memories/${mate}`, "detalle del recuerdo");
       await waitForText("Mate del paseo");
-      expect(linkByText("Volver a avisos")).toBeDefined();
+      await click(button("Volver"), "volver a avisos");
+      await waitFor(() => currentPath() === "/notifications", "avisos");
     });
   });
 

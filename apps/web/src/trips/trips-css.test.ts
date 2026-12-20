@@ -86,15 +86,11 @@ describe("Mis viajes y Explorar", () => {
     expect(app).not.toContain(".trips-panel--catalog .trips-empty .ui-button");
     expect(app).not.toMatch(/^\.ui-button \{[^}]*width: 100%/m);
   });
-  it("la navegación Cuenta agrupa botones de 52px al ancho disponible con gap de 12px", () => {
-    const link = ruleBody(app, ".trips-panel--catalog .trips-secondary a");
-    expect(link).toContain("min-height: 52px");
-    expect(link).toContain("display: inline-flex");
-    expect(link).toContain("width: 100%");
-    const group = ruleBody(app, ".trips-panel--catalog .trips-secondary");
-    expect(group).toContain("display: grid");
-    expect(group).toContain("gap: 12px");
-    expect(ruleBody(app, ".trips-panel--catalog .trips-secondary .ui-button")).toContain("width: 100%");
+  it("el viaje en curso usa la superficie de marca con texto legible sobre ella", () => {
+    const ongoing = ruleBody(app, ".trips-panel--catalog .trips-item--ongoing");
+    expect(ongoing).toContain("background: var(--ui-color-brand)");
+    expect(ongoing).toContain("color: var(--ui-color-accent-contrast)");
+    expect(ruleBody(app, ".trips-panel--catalog .trips-item--ongoing :is(.trips-destination, .trips-dates, .trips-description, .trips-ongoing)")).toContain("color: var(--ui-color-on-brand-muted)");
   });
   it("el vacío es una tarjeta con h2 18/26/700", () => {
     const heading = ruleBody(app, ".trips-panel--catalog .trips-empty h2");

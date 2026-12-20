@@ -95,7 +95,7 @@ function Picker({ posts, itinerary, timeZone = Intl.DateTimeFormat().resolvedOpt
   };
   const spontaneous = onCreateSpontaneous ?? (spontaneousActivity ? openSpontaneous : undefined);
   const choose = (kindValue: Exclude<Kind, "none">, id: string, label: string) => { setSelected({ kind: kindValue, id, label }); setTouched(true); };
-  const kinds: [Kind, string][] = [["none", "Sin vínculo"], ["post", "Post"], ["activity", "Actividad"]];
+  const kinds: [Kind, string][] = [["none", "Sin vínculo"], ["post", "Otro recuerdo"], ["activity", "Actividad"]];
 
   return <main className="app-shell trips-shell itinerary-shell">
     <div className="trips-panel post-link-picker">
@@ -134,12 +134,14 @@ function Picker({ posts, itinerary, timeZone = Intl.DateTimeFormat().resolvedOpt
             <input type="radio" name="link-activity" checked={chosen?.id === item.id} onChange={() => choose("activity", item.id, activityOptionLabel(item, timeZone))} /> {activityOptionLabel(item, timeZone)}
           </label>)}
         </div> : null}
-        <button type="button" className="ui-button" disabled={!spontaneous} aria-disabled={!spontaneous || undefined} onClick={spontaneous}>
+        <button type="button" className="ui-button ui-button--secondary" disabled={!spontaneous} aria-disabled={!spontaneous || undefined} onClick={spontaneous}>
           {spontaneous ? "Crear actividad espontánea" : "Crear actividad espontánea — Disponible próximamente"}
         </button>
       </section> : null}
+      <div className="form-actions">
       <Button disabled={kind !== "none" && chosen === null} onClick={accept}>Aceptar</Button>
-      <Button onClick={() => back()}>Cancelar</Button>
+      <Button variant="secondary" onClick={() => back()}>Cancelar</Button>
+      </div>
     </div>
   </main>;
 }

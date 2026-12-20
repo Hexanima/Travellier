@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { PhotoSource } from "app-domain";
+import { Icon } from "../components/index.js";
 import type { PhotoDraftItem } from "./post-draft.js";
 import type { SelectOutcome } from "./use-post-photos.js";
 
@@ -61,8 +62,8 @@ export function PostPhotosSection({ items, active, progress, summary, alert, bus
   return <section className="post-photos-section" aria-labelledby="post-photos-heading">
     <h2 id="post-photos-heading">Fotos</h2>
     <div className="post-photos-add">
-      <button ref={galleryRef} type="button" className="ui-button" name="addPhotos" aria-disabled={busy || undefined} onClick={() => void open("gallery", galleryRef)}>Agregar fotos</button>
-      <button ref={cameraRef} type="button" className="ui-button" name="takePhoto" aria-disabled={busy || undefined} onClick={() => void open("camera", cameraRef)}>Sacar foto</button>
+      <button ref={galleryRef} type="button" className="ui-button ui-button--secondary" name="addPhotos" aria-disabled={busy || undefined} onClick={() => void open("gallery", galleryRef)}><Icon name="image" />Agregar fotos</button>
+      <button ref={cameraRef} type="button" className="ui-button ui-button--secondary" name="takePhoto" aria-disabled={busy || undefined} onClick={() => void open("camera", cameraRef)}><Icon name="camera" />Sacar foto</button>
     </div>
     <p role="status" className="itinerary-secondary">{summary}</p>
     {alert ? <p role="alert" className="ui-field__error">{alert}</p> : null}
@@ -71,13 +72,13 @@ export function PostPhotosSection({ items, active, progress, summary, alert, bus
         {item.previewUrl ? <img src={item.previewUrl} alt={label(index)} width={64} height={64} /> : <span className="post-photo-placeholder" role="img" aria-label={label(index)} />}
         <span className="post-photo-status">{statusOf(item)}</span>
         <span className="post-photo-actions">
-          <button type="button" className="ui-button" data-photo-remove aria-disabled={busy || undefined} aria-label={`Quitar ${label(index).toLowerCase()}`}
+          <button type="button" className="ui-button ui-button--secondary" data-photo-remove aria-disabled={busy || undefined} aria-label={`Quitar ${label(index).toLowerCase()}`}
             onClick={() => { if (busy) return; pending.current = { kind: "remove", index }; onRemove(item.localId); }}>Quitar</button>
-          <button type="button" className="ui-button" data-photo-up aria-disabled={busy || index === 0 || undefined} aria-label={`Subir ${label(index).toLowerCase()}`}
+          <button type="button" className="ui-button ui-button--secondary" data-photo-up aria-disabled={busy || index === 0 || undefined} aria-label={`Subir ${label(index).toLowerCase()}`}
             onClick={() => { if (busy || index === 0) return; pending.current = { kind: "move", localId: item.localId, delta: -1 }; onMove(item.localId, -1); }}>Subir</button>
-          <button type="button" className="ui-button" data-photo-down aria-disabled={busy || index === items.length - 1 || undefined} aria-label={`Bajar ${label(index).toLowerCase()}`}
+          <button type="button" className="ui-button ui-button--secondary" data-photo-down aria-disabled={busy || index === items.length - 1 || undefined} aria-label={`Bajar ${label(index).toLowerCase()}`}
             onClick={() => { if (busy || index === items.length - 1) return; pending.current = { kind: "move", localId: item.localId, delta: 1 }; onMove(item.localId, 1); }}>Bajar</button>
-          {item.status === "failed" && !active.includes(item.localId) ? <button type="button" className="ui-button" data-photo-retry aria-disabled={busy || undefined}
+          {item.status === "failed" && !active.includes(item.localId) ? <button type="button" className="ui-button ui-button--secondary" data-photo-retry aria-disabled={busy || undefined}
             aria-label={`Reintentar ${label(index).toLowerCase()}`} onClick={() => { if (!busy) onRetry(item.localId); }}>Reintentar</button> : null}
         </span>
       </li>)}

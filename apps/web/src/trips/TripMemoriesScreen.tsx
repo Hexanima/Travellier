@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState } from "../components/index.js";
+import { Button, Feedback, Icon, List, ListItem, LoadingState, type IconName } from "../components/index.js";
 import type { TripFailure } from "./trip-management-api.js";
 import type { PostCard, PostResponse, TripPostApi } from "./trip-post-api.js";
 import { cardLinkLabel, cardOf, chainLabel, commentLabel, likeLabel, mergeCovers, type ListedMemory } from "./memory-cards.js";
@@ -14,14 +14,16 @@ import { GalleryProvider, type GalleryProviderProps } from "./use-gallery.js";
 import { useInTripShell } from "./trip-state.js";
 import type { TripMembersApi } from "./trip-members-api.js";
 import { authorLabel, loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
-import { canEditContent } from "./authorship.js";
+import { AuthorLine } from "./AuthorLine.js";
+import { MemoryExcerpt } from "./MemoryExcerpt.js";
+import { NewMemoryLink } from "./NewMemoryLink.js";
 import { MemoryParentCard } from "./MemoryParentCard.js";
 import { useTripRefreshLoader } from "./trip-refresh.js";
 import { sameValue } from "./same-value.js";
 import { Heading } from "./Heading.js";
 import "./itinerary.css";
 
-/** `members` is optional: without it nobody is known and «Editar» is offered to all (the server decides). */
+/** `members` is optional: without it every author reads «Integrante». */
 export type TripMemoriesScreenProps = { posts: Pick<TripPostApi, "list">; members?: Pick<TripMembersApi, "list">; timeZone?: string };
 type LoadState = { kind: "loading" } | { kind: "ready"; posts: PostCard[] } | { kind: "error"; error: TripFailure };
 /** `*-activity` means an activity was created together with the post; `going` is true only when the author's participation came back valid. */
@@ -79,6 +81,11 @@ export function TripMemoriesScreen({ posts, members, timeZone = Intl.DateTimeFor
   return <MemoriesContent key={tripId} tripId={tripId} posts={posts} members={members} timeZone={timeZone} />;
 }
 
+/** Ícono y número a la vista; la unidad («2 comentarios») va en texto oculto. */
+function Counter({ icon, count, label }: { icon: IconName; count: number; label: string }) {
+  return <span className="memory-card__counter"><Icon name={icon} /><span aria-hidden="true">{count}</span><span className="ui-visually-hidden">{label}</span></span>;
+}
+
 function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScreenProps & { tripId?: string }) {
   const inShell = useInTripShell();
   const location = useLocation();
@@ -94,7 +101,7 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   failuresRef.current = coverFailures;
   const coverFailed = (photoId: string, url: string) => setCoverFailures((current) => current.get(photoId) === url ? current : new Map(current).set(photoId, url));
   const [attempt, setAttempt] = useState(0);
-  // Who the author is decides «Editar»; the listing never waits for it (a failed read leaves «Editar» for all).
+  // The names of the authors; the listing never waits for them (a failed read leaves the generic label).
   const [people, setPeople] = useState<PhotoPeople>(unknownPeople);
   useEffect(() => {
     if (!tripId || !members) return;
@@ -171,13 +178,10 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   const create = `/trips/${tripId}/memories/new`;
   const body = <div className="memory-feed">
       <header className="itinerary-header">
-        {inShell ? <h2>Recuerdos</h2> : <h1>Recuerdos</h1>}
-        <p>Lo que vive el grupo, del más reciente al más antiguo. Horarios en tu zona local.</p>
-        <Link className="memory-fab" to={create}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
-          <span className="memory-fab__label">Nuevo recuerdo</span>
-        </Link>
+        {/* Dentro del viaje la pestaña ya dice dónde estás: el título queda para lectores de pantalla. */}
+        {inShell ? <h2 className="ui-visually-hidden">Recuerdos</h2> : <h1>Recuerdos</h1>}
       </header>
+      <NewMemoryLink to={create} />
       {state.kind === "ready" && saved ? <Feedback variant="success">{noticeText(saved)}</Feedback> : null}
       {alreadySaved ? <div className="activity-detail">
         <Feedback>{alreadySavedText}</Feedback>
@@ -212,30 +216,24 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
             {/* Enlace estirado: hijo directo de la tarjeta (el único ancestro posicionado), así cubre su área entera y no solo el extracto. */}
             <PostLink className="memory-card__link" tripId={tripId ?? ""} postId={post.id} anchor={memoryAnchor(post.id)} label="diario">
               <span className="memory-card__link-label">{cardLinkLabel(post.description)}</span></PostLink>
+            <AuthorLine people={people} authorId={post.authorId}>
+              <span className="ui-visually-hidden">Publicado </span><time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></AuthorLine>
             {post.rootActivity !== null ? <span className="memory-card__activity">{post.rootActivity.title}</span> : null}
             {cover !== null && !failed ? <span className="memory-card__cover">
               <img src={cover.url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => coverFailed(cover.id, cover.url)} />
             </span> : null}
             {failed ? <span className="memory-card__failed">Miniatura no disponible</span> : null}
             {/* El degradado insinúa que el texto sigue y el recorte es de CSS (dos líneas): el enlace de la tarjeta no envuelve el texto. */}
-            <span className="memory-card__excerpt">
-              <p className="itinerary-post-description memory-card__text">{post.description ?? "Recuerdo sin texto."}</p>
-              <span className="memory-card__fade" aria-hidden="true" />
-            </span>
+            <MemoryExcerpt text={post.description ?? (post.mapsUrl ? "Compartió una ubicación." : "Recuerdo sin texto.")} />
             {/* El recuerdo del que viene (padre inmediato), distinto del chip de la actividad raiz. Sin enlace propio: la tarjeta entera lleva al detalle propio. */}
             {parent !== undefined ? <MemoryParentCard author={authorLabel(people, parent.authorId)} description={parent.description}
               {...(thumb !== null && !thumbFailed ? { thumbnail: { url: thumb.url }, onThumbnailError: () => coverFailed(thumb.id, thumb.url) } : {})} /> : null}
-            <span className="memory-card__meta">
-              <span className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></span>
-              <span className="memory-card__counters">
-                <span className="memory-card__counter">{likeLabel(post.likeCount)}</span>
-                <span className="memory-card__counter">{commentLabel(post.commentCount)}</span>
-                <span className="memory-card__counter">{chainLabel(post.descendantCount)}</span>
-              </span>
+            {/* Editar vive en el detalle, donde se sabe si el recuerdo es propio y si tiene un gasto: la tarjeta tiene una sola acción, abrirlo. */}
+            <span className="memory-card__counters">
+              <Counter icon="heart" count={post.likeCount} label={likeLabel(post.likeCount)} />
+              <Counter icon="comment" count={post.commentCount} label={commentLabel(post.commentCount)} />
+              <Counter icon="chain" count={post.descendantCount} label={chainLabel(post.descendantCount)} />
             </span>
-            {canEditContent(people, post.authorId)
-              ? <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`}>Editar</Link>
-              : <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${post.id}/edit`} state={{ focus: "expense" }}>Editar gasto</Link>}
           </ListItem>;
         })}
       </List> : null}
@@ -243,7 +241,7 @@ function MemoriesContent({ tripId, posts, members, timeZone }: TripMemoriesScree
   if (inShell) return body;
   return <main className="app-shell trips-shell itinerary-shell">
     <div className="trips-panel">
-      <Link className="trips-back" to={`/trips/${tripId}/itinerary`}>Volver al itinerario</Link>
+      <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
       {body}
     </div>
   </main>;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState, PullToRefresh } from "../components/index.js";
+import { Button, Feedback, List, ListItem, LoadingState, PullToRefresh, Icon } from "../components/index.js";
 import { actionLabel, balanceLabels, excludedActions, excludedAmount, formerText, memberStatus, reasonText, settlementText, isCurrentUser, type ExcludedAction } from "./balance-view.js";
 import type { ExpenseCurrency } from "./expense-draft.js";
 import { formatCents } from "./expense-format.js";
@@ -93,7 +93,7 @@ function BalanceContent({ tripId, balance, posts, members }: TripBalanceScreenPr
   return <main className="app-shell trips-shell itinerary-shell trip-balance">
     <PullToRefresh onRefresh={() => load()}>
     <div className="trips-panel">
-      <Link className="trips-back" to={`/trips/${tripId}/itinerary`}>Volver al itinerario</Link>
+      <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
       <header className="itinerary-header">
         <h1 tabIndex={-1}>Balance</h1>
         {state.kind === "ready" && state.balance.expenseMode === "register" ? null : <p>Saldos por persona y moneda, según los gastos completos del viaje.</p>}
@@ -146,8 +146,8 @@ function BalanceSections({ tripId, ready, create, location, navigate }: { tripId
       <p className="itinerary-secondary">{countText(expenseCount)}</p>
       <List className="itinerary-posts" aria-label={`Saldos en ${currencyTitle[currency]}`}>
         {balances.map(({ userId, paidCents, shareCents, netCents }) => <ListItem key={userId} className="itinerary-nested-post balance-row" data-net={netCents > 0 ? "credit" : netCents < 0 ? "debit" : "even"}>
-          <p><strong>{label(userId)}</strong>: {memberStatus(netCents, currency)}</p>
-          <p className="itinerary-secondary">Pagó {formatCents(paidCents, currency)} · Le correspondía {formatCents(shareCents, currency)}</p>
+          <p><strong>{label(userId)}</strong>: {memberStatus(netCents, currency, isCurrentUser(people, userId))}</p>
+          <p className="itinerary-secondary">{isCurrentUser(people, userId) ? "Pagaste" : "Pagó"} {formatCents(paidCents, currency)} · {isCurrentUser(people, userId) ? "Te" : "Le"} correspondía {formatCents(shareCents, currency)}</p>
         </ListItem>)}
       </List>
       <h3>Compensaciones sugeridas</h3>

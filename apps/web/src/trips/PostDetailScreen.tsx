@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState, Modal } from "../components/index.js";
+import { Button, Feedback, Icon, List, ListItem, LoadingState, Modal } from "../components/index.js";
 import { LocationPreview } from "./LocationPreview.js";
 import { MemoryPhotoCarousel } from "./MemoryPhotoCarousel.js";
 import { buildOrigin, canGoBack, originHref, originLabel, readOrigin, withNoBack, type PostOrigin } from "./post-origin.js";
@@ -15,7 +15,9 @@ import type { TripPhotoApi } from "./trip-photo-api.js";
 import { useLikes } from "./use-likes.js";
 import { authorLabel, loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { canDeleteContent, canEditContent } from "./authorship.js";
+import { AuthorLine } from "./AuthorLine.js";
 import { MemoryParentCard } from "./MemoryParentCard.js";
+import { formatExpenseAmount } from "./expense-format.js";
 import "./itinerary.css";
 
 export type PostDetailScreenProps = { posts: Pick<TripPostApi, "get" | "remove">; members: Pick<TripMembersApi, "list">; comments: TripCommentApi;
@@ -91,7 +93,6 @@ function DetailContent({ tripId, postId, get, remove, timeZone, interaction }: {
 
   const origin = readOrigin(location.state, tripId ?? "");
   // Back is the immediately previous level when the app has history; a deep link falls back to the origin (or the diary).
-  const goBack = () => { if (canGoBack(location)) navigate(-1); else navigate(originHref(origin), { state: restoreOf(origin) }); };
   // After deleting there is nothing to come back to: with history it is the previous level, otherwise the origin replaces this entry and
   // inherits `noBack` (this branch only runs with nothing behind), so the next back press does not go nowhere.
   const afterDelete = () => { if (canGoBack(location)) navigate(-1); else navigate(originHref(origin), { replace: true, state: withNoBack(restoreOf(origin)) }); };
@@ -99,8 +100,9 @@ function DetailContent({ tripId, postId, get, remove, timeZone, interaction }: {
   const unavailable = state.kind === "error" && ["not-found", "forbidden"].includes(state.error.kind);
   return <main className="app-shell trips-shell itinerary-shell">
     <div className="trips-panel memory-detail">
-      <Button onClick={goBack}>Volver</Button>
-      <Link className="trips-back" to={originHref(origin)} state={restoreOf(origin)}>{originLabel(origin.label)}</Link>
+      {/* Una sola salida: el nivel anterior si lo hay y, al entrar por un enlace directo, la pantalla de origen. */}
+      {canGoBack(location) ? <Button variant="quiet" className="back-button" onClick={() => navigate(-1)}><Icon name="back" />Volver</Button>
+        : <Link className="trips-back" to={originHref(origin)} state={restoreOf(origin)}><Icon name="back" />{originLabel(origin.label)}</Link>}
       <header className="itinerary-header">
         <h1 ref={title} tabIndex={-1}>Recuerdo</h1>
       </header>
@@ -197,8 +199,10 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
   const here = `/trips/${tripId}/memories/${postId}`;
   const format = (iso: string) => publication.format(new Date(iso));
   const summaryItem = (item: PostSummary) => <ListItem className="itinerary-nested-post" key={item.id}>
-    <Link className="trips-settings-link" to={`/trips/${tripId}/memories/${item.id}`} state={{ origin }}>{excerpt(item.description, 140) ?? noText}</Link>
-    <p className="itinerary-secondary">Publicado <time dateTime={item.createdAt}>{format(item.createdAt)}</time></p>
+    <Link className="memory-child" to={`/trips/${tripId}/memories/${item.id}`} state={{ origin }}>
+      <AuthorLine people={people} authorId={item.authorId}>Publicado <time dateTime={item.createdAt}>{format(item.createdAt)}</time></AuthorLine>
+      <span>{excerpt(item.description, 140) ?? noText}</span>
+    </Link>
   </ListItem>;
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const target = event.key === "ArrowRight" ? (index + 1) % panels.length : event.key === "ArrowLeft" ? (index + panels.length - 1) % panels.length
@@ -208,28 +212,10 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
     setPanel(panels[target].id);
     tabs.current[panels[target].id]?.focus();
   };
+  const { expense, rootActivityTitle } = detail;
+  const photos = interaction.photos ? <MemoryPhotoCarousel tripId={tripId} postId={postId} list={interaction.photos.listForPost} /> : null;
   return <>
-    <section className="activity-detail" aria-labelledby="memory-content-title">
-      <h2 id="memory-content-title">Contenido</h2>
-      <p className="itinerary-post-description">{post.description?.trim() ? post.description : noText}</p>
-      <LocationPreview value={post.mapsUrl} context="memory" />
-      <p className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{format(post.createdAt)}</time></p>
-      {rootActivityId ? <p className="itinerary-secondary">Vinculado a una actividad</p> : null}
-      {post.transportId ? <p className="itinerary-secondary">Vinculado a un transporte</p> : null}
-      {/* Only a direct link: the detail does not carry the root transport of a chain. */}
-      {post.transportId ? <Link className="trips-settings-link" to={`/trips/${tripId}/itinerary?transport=${post.transportId}`} state={{ origin }}>Ver transporte</Link> : null}
-      <PostLikeControl likes={likes} />
-      <div className="memory-actions" ref={actions}>
-        <Link className="trips-settings-link" to={`/trips/${tripId}/memories/new?parentPostId=${post.id}`}
-          state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo"), ...(label ? { parentLabel: label } : {}) }}>Continuar recuerdo</Link>
-        {canEditContent(people, post.authorId)
-          ? <Link className="trips-settings-link" to={`${here}/edit`} state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo") }}>Editar</Link>
-          : <Link className="trips-settings-link" to={`${here}/edit`} state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo"), focus: "expense" }}>Editar gasto</Link>}
-        {canDelete ? <Button error onClick={openDelete}>Eliminar recuerdo</Button> : null}
-      </div>
-      {notice ? <Feedback variant="error" role="status">{notice}</Feedback> : null}
-    </section>
-    {interaction.photos ? <MemoryPhotoCarousel tripId={tripId} postId={postId} list={interaction.photos.listForPost} /> : null}
+    {/* De dónde viene va primero: sin ese contexto, una continuación se lee como un recuerdo suelto. */}
     {parent || post.parentPostId ? <section className="activity-detail" aria-labelledby="memory-previous-title">
       <h2 id="memory-previous-title">Recuerdo anterior</h2>
       {parent ? <div className="memory-parent">
@@ -242,18 +228,42 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
       </div>
         : <p className="itinerary-secondary">El recuerdo anterior ya no está disponible.</p>}
     </section> : null}
+    <section className="activity-detail memory-content" aria-labelledby="memory-content-title">
+      <h2 id="memory-content-title" className="ui-visually-hidden">Contenido</h2>
+      <AuthorLine people={people} authorId={post.authorId}>Publicado <time dateTime={post.createdAt}>{format(post.createdAt)}</time></AuthorLine>
+      <p className="itinerary-post-description">{post.description?.trim() ? post.description : post.mapsUrl ? "Compartió una ubicación." : noText}</p>
+      {photos}
+      <LocationPreview value={post.mapsUrl} context="memory" />
+      {rootActivityId || post.transportId || expense ? <ul className="memory-facts">
+        {rootActivityId ? <li><Icon name="pin" /><Link to={`/trips/${tripId}/itinerary?activity=${rootActivityId}`} state={{ origin }}>{rootActivityTitle ?? "Ver actividad"}</Link></li> : null}
+        {/* Only a direct link: the detail does not carry the root transport of a chain. */}
+        {post.transportId ? <li><Icon name="route" /><Link to={`/trips/${tripId}/itinerary?transport=${post.transportId}`} state={{ origin }}>Ver transporte</Link></li> : null}
+        {expense ? <li><Icon name="money" /><span><strong>{formatExpenseAmount(expense)}</strong>{expense.breakdown ? ` · ${expense.breakdown}` : ""}
+          {expense.completeness.status === "incomplete" ? <span className="itinerary-secondary">Falta completar los pagos o el reparto</span> : null}</span></li> : null}
+      </ul> : null}
+      <PostLikeControl likes={likes} />
+      <div className="memory-actions" ref={actions}>
+        <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/memories/new?parentPostId=${post.id}`}
+          state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo"), ...(label ? { parentLabel: label } : {}) }}>Continuar recuerdo</Link>
+        {canEditContent(people, post.authorId)
+          ? <Link className="ui-button ui-button--secondary" to={`${here}/edit`} state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo") }}>Editar</Link>
+          : <Link className="ui-button ui-button--secondary" to={`${here}/edit`} state={{ origin: buildOrigin({ pathname: here, search: "" }, "recuerdo"), focus: "expense" }}>{expense || detail.expenseUnreadable ? "Editar gasto" : "Agregar gasto"}</Link>}
+        {canDelete ? <Button variant="quiet" error onClick={openDelete}>Eliminar recuerdo</Button> : null}
+      </div>
+      {notice ? <Feedback variant="error" role="status">{notice}</Feedback> : null}
+    </section>
     <div className="memory-tabs" role="tablist" aria-label="Continuaciones y comentarios">
       {panels.map(({ id, label: name }, index) => <button key={id} type="button" role="tab" className="ui-button memory-tab" id={`memory-tab-${id}`}
         aria-selected={panel === id} aria-controls={`memory-panel-${id}`} tabIndex={panel === id ? 0 : -1} ref={(node) => { tabs.current[id] = node; }}
         onClick={() => setPanel(id)} onKeyDown={(event) => onKeyDown(event, index)}>{name}</button>)}
     </div>
     <section className="activity-detail memory-panel" id="memory-panel-children" role="tabpanel" aria-labelledby="memory-tab-children" hidden={panel !== "children"}>
-      <h2 id="memory-children-title">Continuaciones</h2>
+      <h2 id="memory-children-title" className="ui-visually-hidden">Continuaciones</h2>
       {children.length > 0 ? <List className="itinerary-posts memories-list" aria-label="Continuaciones">{children.map(summaryItem)}</List>
         : <p className="itinerary-secondary">Todavía no hay continuaciones.</p>}
     </section>
     <section className="activity-detail memory-panel" id="memory-panel-comments" role="tabpanel" aria-labelledby="memory-tab-comments" hidden={panel !== "comments"}>
-      <h2 id="memory-comments-title">Comentarios</h2>
+      <h2 id="memory-comments-title" className="ui-visually-hidden">Comentarios</h2>
       <CommentsPanel tripId={tripId} postId={postId} comments={interaction.comments} members={interaction.members} likes={likes} format={format} />
     </section>
     <div className="members-dialog">
@@ -261,7 +271,7 @@ function ReadyContent({ tripId, postId, detail, origin, publication, interaction
         <p>Se eliminan el recuerdo, sus fotos, su gasto, sus comentarios y me gusta. Sus continuaciones pasan al recuerdo anterior. No se puede deshacer.</p>
         {removeError?.login ? <Link to="/login">Iniciar sesión</Link> : null}
         <div className="trip-members-actions">
-          <button ref={cancelRef} className="ui-button" type="button" onClick={closeDelete}>Cancelar</button>
+          <button ref={cancelRef} className="ui-button ui-button--secondary" type="button" onClick={closeDelete}>Cancelar</button>
           <Button error onClick={() => void confirmDelete()}>Eliminar</Button>
         </div>
       </Modal>

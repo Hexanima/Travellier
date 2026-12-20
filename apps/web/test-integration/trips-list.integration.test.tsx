@@ -76,8 +76,8 @@ describe("T104 Mis viajes: Activos y Finalizados (cliente conectado)", () => {
     await open();
     await loaded();
     expect(tab("Activos")?.getAttribute("aria-selected")).toBe("true");
-    // Orden de la lista: los mas recientes primero.
-    expect(names()).toEqual(["Solo ida 2020", "Solo ida 2099", "Sin transportes", "Futuro 2099"]);
+    // Orden de la lista: el que ya empezo, los proximos por fecha y al final los que no tienen fechas.
+    expect(names()).toEqual(["Solo ida 2020", "Futuro 2099", "Solo ida 2099", "Sin transportes"]);
     const item = (name: string) => Array.from(document.querySelectorAll(".trips-item")).find((node) => node.querySelector("h2")?.textContent === name) as HTMLElement;
     expect(item("Sin transportes").querySelector(".trips-dates")?.textContent).toBe("Fechas por definir");
     expect(item("Futuro 2099").querySelector(".trips-dates")?.textContent).toBe(formatTripRange("2099-03-01T08:00:00.000Z", "2099-03-06T20:00:00.000Z"));

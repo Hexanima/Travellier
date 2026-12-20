@@ -27,6 +27,20 @@ export const classifyTrips = (items: readonly TripListItem[], nowMs: number): { 
   return { active, finished };
 };
 
+const start = (trip: TripListItem) => parse(trip.startAt);
+/** Already started and not finished: the Trip the group is living now. */
+export const isOngoing = (trip: TripListItem, nowMs: number): boolean => {
+  const from = start(trip);
+  return from !== null && from <= nowMs && !isFinished(trip.endAt, nowMs);
+};
+/** What the person is most likely looking for first: ongoing, then the next to start, then the ones without dates (in the order received). */
+export const sortActive = (trips: readonly TripListItem[], nowMs: number): TripListItem[] => {
+  const rank = (trip: TripListItem) => isOngoing(trip, nowMs) ? 0 : start(trip) !== null ? 1 : 2;
+  return [...trips].sort((a, b) => rank(a) - rank(b) || (start(a) ?? 0) - (start(b) ?? 0));
+};
+/** The most recent one first. */
+export const sortFinished = (trips: readonly TripListItem[]): TripListItem[] => [...trips].sort((a, b) => (parse(b.endAt) ?? 0) - (parse(a.endAt) ?? 0));
+
 /** The earliest endAt that is not yet finished (equal to now counts: it is still active), or null if nothing will change. */
 export const nextBoundaryMs = (items: readonly TripListItem[], nowMs: number): number | null => {
   let next: number | null = null;

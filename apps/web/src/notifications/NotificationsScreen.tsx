@@ -8,6 +8,7 @@ import { destinationOfNotification, notificationDestination } from "./notificati
 import { describeNotification, formatNoticeTime } from "./notification-text.js";
 import type { TripNotification, TripNotificationApi } from "./trip-notification-api.js";
 import { useNotifications } from "./use-notifications.js";
+import { useNoticeContext, type NoticeContext, type NoticeSources } from "./use-notice-context.js";
 import "../trips/itinerary.css";
 import "../components/integrations.css";
 
@@ -16,7 +17,10 @@ export type NotificationsScreenProps = {
   /** Changes when a notice arrives while the app is open: the list reloads (and keeps what it had). */
   refreshSignal?: number;
   timeZone?: string;
+  /** Where the names come from; without them the texts stay generic. */
+  sources?: NoticeSources;
 };
+const noSources: NoticeSources = {};
 
 const openLabels: Partial<Record<TripNotification["type"], string>> = {
   "post.created": "Abrir recuerdo", "comment.created": "Abrir recuerdo", "activity.created": "Abrir actividad", "activity.updated": "Abrir actividad", "member.joined": "Ver integrantes",
@@ -25,11 +29,12 @@ const openLabels: Partial<Record<TripNotification["type"], string>> = {
 // Everything opened from the center remembers it, so «Volver» leads back here.
 const fromNotices = { origin: noticesOrigin };
 
-function Notice({ notification, timeZone }: { notification: TripNotification; timeZone?: string }) {
-  const text = describeNotification(notification, timeZone);
+function Notice({ notification, timeZone, context }: { notification: TripNotification; timeZone?: string; context?: NoticeContext }) {
+  const text = describeNotification(notification, timeZone, context);
   const destination = destinationOfNotification(notification);
   const unlinked = notification.type === "activity.participant_unlinked";
   return <>
+    {context?.trip ? <p className="notice__trip">{context.trip}</p> : null}
     <p><strong>{text.headline}</strong></p>
     {text.lines.map((line) => <p key={line}>{line}</p>)}
     {text.incompatible.length > 0 ? <>
@@ -52,9 +57,10 @@ function Notice({ notification, timeZone }: { notification: TripNotification; ti
 const kept = "Los que ya viste se conservan.";
 
 /** The personal inbox. It only reads: opening, listing or refreshing never touches a participation or its «Modificado» mark, and it needs no push permission. */
-export function NotificationsScreen({ notifications, refreshSignal, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: NotificationsScreenProps) {
+export function NotificationsScreen({ notifications, refreshSignal, sources = noSources, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: NotificationsScreenProps) {
   const { items, phase, error, hasMore, refreshFailed, refreshError, loadMore, retry, refresh } = useNotifications(notifications.list, { refreshSignal });
   useTripRefresh(refresh);
+  const contexts = useNoticeContext(items, sources);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 
@@ -77,12 +83,10 @@ export function NotificationsScreen({ notifications, refreshSignal, timeZone = I
     : phase === "error" ? networkNotice(error, "No pudimos cargar tus avisos. Revisá tu conexión e intentá nuevamente.")
     : phase === "more-error" ? `${networkNotice(error, "No pudimos cargar más avisos.")} ${kept}`
     : refreshFailed ? `${networkNotice(refreshError, "No pudimos actualizar tus avisos.")} ${kept}` : undefined;
-  return <main className="app-shell trips-shell itinerary-shell">
+  return <main className="app-shell trips-shell itinerary-shell with-bottom-nav">
     <div className="trips-panel">
-      <Link className="trips-back" to="/trips">Volver a mis viajes</Link>
       <header className="itinerary-header">
         <h1 ref={heading} tabIndex={-1}>Avisos</h1>
-        <p>Lo que pasó en tus viajes. Horarios en tu zona local.</p>
       </header>
       {phase === "loading" ? <LoadingState label="Cargando avisos…" /> : null}
       {failure ? <div className="trips-state">
@@ -96,7 +100,7 @@ export function NotificationsScreen({ notifications, refreshSignal, timeZone = I
         <p>Cuando haya novedades en tus viajes, las vas a ver acá.</p>
       </section> : null}
       {items.length > 0 ? <List aria-label="Avisos" className="notice-list">
-        {items.map((notification) => <ListItem key={notification.id} className="notice" data-type={notification.type} data-notification={notification.id} tabIndex={-1}><Notice notification={notification} timeZone={timeZone} /></ListItem>)}
+        {items.map((notification) => <ListItem key={notification.id} className="notice" data-type={notification.type} data-notification={notification.id} tabIndex={-1}><Notice notification={notification} timeZone={timeZone} context={contexts.get(notification.tripId)} /></ListItem>)}
       </List> : null}
       {hasMore && phase !== "unauthorized" ? <Button aria-disabled={phase === "more-loading" || undefined} onClick={more}>Cargar más</Button> : null}
     </div>

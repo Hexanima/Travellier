@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Button, TextField } from "../components/index.js";
+import { Button, TextField, Icon } from "../components/index.js";
 
 export function TripJoinScreen() {
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ export function TripJoinScreen() {
   return (
     <main className="app-shell trips-shell">
       <section className="trip-form-panel" aria-labelledby="trip-join-title">
-        <Link className="trips-back" to="/trips">Volver a mis viajes</Link>
+        <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>
         <h1 id="trip-join-title">Ingresar código</h1>
         <p>Ingresá el código que te compartieron para unirte a un viaje.</p>
         <form className="auth-form" onSubmit={submit} noValidate>

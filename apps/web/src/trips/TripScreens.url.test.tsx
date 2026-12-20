@@ -38,7 +38,7 @@ async function renderAt(entries: string[], index?: number) {
     <MemoryRouter initialEntries={entries} {...(index === undefined ? {} : { initialIndex: index })}>
       <Probe /><BackControl />
       <Routes>
-        <Route path="/trips" element={<TripsListScreen trips={{ list }} onLocalLogout={async () => undefined} now={() => NOW} />} />
+        <Route path="/trips" element={<TripsListScreen trips={{ list }} now={() => NOW} />} />
         <Route path="/trips/:id/itinerary" element={<Link to="/trips">Volver a mis viajes</Link>} />
         <Route path="/start" element={<p>Inicio</p>} />
       </Routes>

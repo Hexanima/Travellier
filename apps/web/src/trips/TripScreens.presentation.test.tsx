@@ -34,7 +34,7 @@ async function render(list: ReturnType<typeof vi.fn>) {
   await act(async () => root.render(
     <MemoryRouter initialEntries={["/trips"]}>
       <Routes>
-        <Route path="/trips" element={<TripsListScreen trips={trips} onLocalLogout={async () => undefined} />} />
+        <Route path="/trips" element={<TripsListScreen trips={trips} />} />
         <Route path="/trips/:tripId/itinerary" element={<h1>Itinerario</h1>} />
         <Route path="/trips/new" element={<h1>Nuevo</h1>} />
       </Routes>
@@ -102,21 +102,9 @@ describe("Mis viajes: presentación", () => {
     expect(link?.classList.contains("ui-button")).toBe(true);
   });
 
-  it("el pie de Cuenta no mezcla enlaces de texto con un botón: los tres son secundarios (T153)", async () => {
-    const container = await render(vi.fn().mockResolvedValue({ ok: true, value: [trip] }));
-    const actions = Array.from(container.querySelectorAll(".trips-secondary > *"));
-    expect(actions.map((action) => action.textContent)).toEqual(["Mi perfil", "Avisos", "Cerrar sesión"]);
-    for (const action of actions) {
-      expect(action.classList.contains("ui-button")).toBe(true);
-      expect(action.classList.contains("ui-button--secondary")).toBe(true);
-    }
-  });
-
-  it("«Cerrar sesión» es secundario y la tarjeta navega al viaje", async () => {
+  it("la tarjeta navega al viaje", async () => {
     const past = { ...trip, startAt: "2020-01-01T00:00:00.000Z", endAt: "2020-01-10T00:00:00.000Z" };
     const container = await render(vi.fn().mockResolvedValue({ ok: true, value: [past] }));
-    const logout = Array.from(container.querySelectorAll(".trips-secondary button")).find((button) => button.textContent === "Cerrar sesión");
-    expect(logout?.classList.contains("ui-button--secondary")).toBe(true);
     const finished = Array.from(container.querySelectorAll('[role="tab"]')).find((tab) => tab.textContent === "Finalizados") as HTMLElement;
     await act(async () => finished.click());
     expect(container.querySelector(".trips-item h2")?.textContent).toBe("Patagonia");

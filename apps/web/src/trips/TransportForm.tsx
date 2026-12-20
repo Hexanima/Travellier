@@ -3,7 +3,6 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, SelectField, TextField } from "../components/index.js";
 import type { JourneyTransport, TransportDirection, TransportType, TripJourneyApi } from "./trip-journey-api.js";
-import { MAX_AMOUNT_TEXT } from "./amount-limits.js";
 import { costMessages, formValuesFromTransport, prepareTransportInput, type DestinationNeighbors, type TransportFormValues, type UrbanStepFormValues } from "./transport-form-state.js";
 import { currentTimeZone } from "./transport-local-time.js";
 
@@ -109,7 +108,7 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
 
   return (
     <form className="auth-form journey-transport-form" onSubmit={(event) => void submit(event)} noValidate>
-      <p>Horarios en {values.timeZone}. Esta zona se mantiene mientras editás el formulario.</p>
+      <p className="itinerary-secondary">Cargá las horas en tu hora local.</p>
       <SelectField label="Tipo de transporte" name="type" value={values.type} loading={saving}
         onChange={(event) => {
           const type = event.target.value as TransportType;
@@ -137,7 +136,7 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
       {isLongBus ? <TextField label="Empresa (opcional)" name="company" value={values.company}
         error={errors["details.company"]} loading={saving} onChange={(event) => update("company", event.target.value)} /> : null}
       {hasCost ? <TextField label="Costo por persona (opcional)" name="costPerPerson" type="text" inputMode="decimal" autoComplete="off"
-        helpText={`Hasta 2 decimales, por ejemplo 12,50. Máximo ${MAX_AMOUNT_TEXT}.`}
+        helpText="Hasta 2 decimales, por ejemplo 12,50."
         value={values.costPerPerson} error={errors.costPerPerson} loading={saving}
         onChange={(event) => update("costPerPerson", event.target.value)} /> : null}
       {hasCost ? <SelectField label="Moneda del costo" name="costCurrency" aria-describedby={hasCost && missingCurrency ? currencyNoticeId : undefined} value={values.costCurrency}
@@ -163,7 +162,7 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
           {values.steps.map((step, index) => (
             <div className="journey-step" key={index}>
               <div className="journey-step-heading"><h4>Tramo {index + 1}</h4>
-                <Button disabled={saving} onClick={() => {
+                <Button variant="secondary" disabled={saving} onClick={() => {
                   setValues((current) => ({ ...current, steps: current.steps.filter((_, position) => position !== index) }));
                   setErrors({}); setSaved(false);
                 }}>Quitar tramo {index + 1}</Button></div>
@@ -185,7 +184,7 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
             </div>
           ))}
           {errors["details.steps"] ? <Feedback variant="error">{errors["details.steps"]}</Feedback> : null}
-          <Button disabled={saving} onClick={() => {
+          <Button variant="secondary" disabled={saving} onClick={() => {
             setValues((current) => ({ ...current, steps: [...current.steps, emptyStep()] }));
             setErrors((current) => { const next = { ...current }; delete next["details.steps"]; return next; });
             setSaved(false);

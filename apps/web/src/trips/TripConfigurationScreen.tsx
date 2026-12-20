@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, LoadingState, SelectField } from "../components/index.js";
+import { Button, Feedback, LoadingState, SelectField, Icon } from "../components/index.js";
 import { loadPeople } from "./photo-people.js";
 import type { TripMembersApi } from "./trip-members-api.js";
 import type { MemberTripDetail, TripConfigurationUpdate, TripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
@@ -112,7 +112,7 @@ export function TripConfigurationScreen({ trips, members }: { trips: TripManagem
   return (
     <main className="app-shell trips-shell">
       <section className="trip-form-panel" aria-labelledby="trip-config-title">
-        <Link className="trips-back" to={`/trips/${tripId}/itinerary`}>Volver al itinerario</Link>
+        <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
         <h1 id="trip-config-title">Configuración del viaje</h1>
         {loading ? <LoadingState label="Cargando configuración…" /> : null}
         {!loading && loadError ? (

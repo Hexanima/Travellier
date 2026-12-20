@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
-import { Button, Feedback, List, ListItem, LoadingState, Tabs, TextAreaField, TextField } from "../components/index.js";
+import { Button, Feedback, Icon, List, ListItem, LoadingState, Tabs, TextAreaField, TextField } from "../components/index.js";
 import { networkNotice } from "../api/index.js";
-import { classifyTrips, nextBoundaryMs, parseFilter, type TripFilter } from "./trip-list-filter.js";
+import { classifyTrips, isOngoing, nextBoundaryMs, parseFilter, sortActive, sortFinished, type TripFilter } from "./trip-list-filter.js";
 import type { TripFailure, TripListItem, TripManagementApi } from "./trip-management-api.js";
 import { formatTripRange } from "./trip-range.js";
 import { inheritNoBack } from "./post-origin.js";
@@ -12,7 +12,6 @@ import { useTripRefresh } from "./use-trip-refresh.js";
 
 type TripsListScreenProps = {
   trips: Pick<TripManagementApi, "list">;
-  onLocalLogout: () => Promise<void>;
   /** Clock of the Active/Finished classification (testable); defaults to the current instant. */
   now?: () => number;
 };
@@ -20,7 +19,7 @@ type TripsListScreenProps = {
 const maxTimerMs = 2 ** 31 - 1;
 const filterTabs = [{ id: "active", label: "Activos" }, { id: "finished", label: "Finalizados" }] as const;
 
-export function TripsListScreen({ trips, onLocalLogout, now = Date.now }: TripsListScreenProps) {
+export function TripsListScreen({ trips, now = Date.now }: TripsListScreenProps) {
   const [items, setItems] = useState<TripListItem[]>([]);
   const [loading, setLoading] = useState(true);
   /** The failure travels with the state: its `code` is what tells a timeout from a dropped connection. */
@@ -45,23 +44,6 @@ export function TripsListScreen({ trips, onLocalLogout, now = Date.now }: TripsL
   const [nowMs, setNowMs] = useState(() => now());
   const nowRef = useRef(now);
   nowRef.current = now;
-  const [closingSession, setClosingSession] = useState(false);
-  const closingRef = useRef(false);
-
-  // The logout can wait for the push revocation (up to 3 s): a second tap is ignored and the button stays focusable (aria-disabled, not disabled).
-  const logout = async () => {
-    if (closingRef.current) return;
-    closingRef.current = true;
-    setClosingSession(true);
-    try {
-      await onLocalLogout();
-    } catch {
-      /* the session handler never throws; keep the button usable if it does */
-    } finally {
-      closingRef.current = false;
-      setClosingSession(false);
-    }
-  };
 
   // Only the latest request applies its result; unmounting invalidates the pending ones.
   const requestRef = useRef(0);
@@ -100,24 +82,18 @@ export function TripsListScreen({ trips, onLocalLogout, now = Date.now }: TripsL
   }, [items, nowMs]);
 
   const classified = useMemo(() => classifyTrips(items, nowMs), [items, nowMs]);
-  const shown = filter === "active" ? classified.active : classified.finished;
+  const shown = filter === "active" ? sortActive(classified.active, nowMs) : sortFinished(classified.finished);
 
   return (
-    <main className="app-shell trips-shell">
+    <main className="app-shell trips-shell with-bottom-nav">
       <section className="trips-panel trips-panel--catalog" aria-labelledby="trips-title">
         <header className="trips-header">
           <div>
             <h1 id="trips-title">Mis viajes</h1>
-            <p>Organizá tus próximos viajes en un solo lugar.</p>
           </div>
-          <Link className="ui-button trips-create-link" to="/trips/new">Crear viaje</Link>
+          <Link className="ui-button trips-create-link" to="/trips/new"><Icon name="plus" />Crear viaje</Link>
         </header>
         {tripGone ? <Feedback variant="info">Ya no tenés acceso a ese viaje.</Feedback> : null}
-        <nav className="trips-entry-actions" aria-label="Unirse a un viaje">
-          <Link className="ui-button ui-button--secondary" to="/trips/join">Unirse con código</Link>
-          <Link className="ui-button ui-button--secondary" to="/trips/explore">Explorar viajes públicos</Link>
-        </nav>
-
         <Tabs idPrefix="trips-filter" label="Filtrar viajes" items={filterTabs} selected={filter} onSelect={selectFilter}>
           {loading ? <LoadingState label="Cargando viajes…" /> : null}
           {!loading && loadError ? (
@@ -148,11 +124,12 @@ export function TripsListScreen({ trips, onLocalLogout, now = Date.now }: TripsL
           {!loading && !loadError && shown.length > 0 ? (
             <List aria-label={filter === "active" ? "Viajes activos" : "Viajes finalizados"}>
               {shown.map((trip) => (
-                <ListItem key={trip.id} className="trips-item">
+                <ListItem key={trip.id} className={isOngoing(trip, nowMs) ? "trips-item trips-item--ongoing" : "trips-item"}>
                   {/* The card itself is the main action: one link opens the Trip at its root (the itinerary) and its accessible name is the Trip, not the word Itinerario.
                       Itinerario, Diario/Recuerdos, Grupo (miembros e invitación) and Destinos y transportes live inside the Trip: repeating them here duplicated the whole navigation per Trip.
                       The configuration also lives inside the Trip, in its header (approved prototype): the card has no secondary action. */}
                   <Link className="trips-item-open" to={`/trips/${trip.id}/itinerary`}>
+                    {isOngoing(trip, nowMs) ? <p className="trips-ongoing">En curso</p> : null}
                     <h2>{trip.name}</h2>
                     {trip.primaryDestination === null ? null : <p className="trips-destination">{trip.primaryDestination.name}</p>}
                     {/* Provisional: the final presentation of the dates comes with the approved design. */}
@@ -165,13 +142,10 @@ export function TripsListScreen({ trips, onLocalLogout, now = Date.now }: TripsL
           ) : null}
         </Tabs>
 
-        <nav className="trips-secondary" aria-label="Cuenta">
-          <Link className="ui-button ui-button--secondary" to="/profile">Mi perfil</Link>
-          {/* Provisional entry to the notices center: T98 gives it its place in the final navigation. */}
-          <Link className="ui-button ui-button--secondary" to="/notifications">Avisos</Link>
-          <Button variant="secondary" onClick={() => void logout()} aria-disabled={closingSession || undefined}>
-            {closingSession ? "Cerrando sesión…" : "Cerrar sesión"}
-          </Button>
+        {/* Los viajes propios van primero; sumarse a otro es la acción ocasional. */}
+        <nav className="trips-entry-actions" aria-label="Unirse a un viaje">
+          <Link className="ui-button ui-button--secondary" to="/trips/join">Unirse con código</Link>
+          <Link className="ui-button ui-button--secondary" to="/trips/explore">Explorar viajes públicos</Link>
         </nav>
       </section>
     </main>
@@ -234,7 +208,7 @@ export function CreateTripScreen({ trips }: { trips: Pick<TripManagementApi, "cr
   return (
     <main className="app-shell trips-shell">
       <section className="trip-form-panel" aria-labelledby="create-trip-title">
-        <Link className="trips-back" to="/trips">Volver a mis viajes</Link>
+        <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>
         <h1 id="create-trip-title">Crear viaje</h1>
         <p>Empezá con los datos básicos. Las fechas se definirán con los transportes.</p>
         <form className="auth-form" onSubmit={(event) => void submit(event)} noValidate>

@@ -1,20 +1,35 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { networkNotice } from "../api/index.js";
 
 import type { AuthApi, AuthenticatedProfile } from "../auth/auth-api.js";
-import { Button, Feedback, LoadingState, TextField } from "../components/index.js";
+import { Button, Feedback, Icon, LoadingState, TextField } from "../components/index.js";
 import { initials, displayName } from "./display-name.js";
 import { PushNotices } from "../push/PushNotices.js";
 import type { PushDeviceService } from "../push/push-device-service.js";
 
-type ProfileScreenProps = { auth?: Partial<AuthApi>; push?: PushDeviceService };
+type ProfileScreenProps = { auth?: Partial<AuthApi>; push?: PushDeviceService; onLocalLogout?: () => Promise<void> };
 
 const saveFailure = "No pudimos guardar tu perfil. Intentá nuevamente.";
 const loadFailure = "No pudimos cargar tu perfil.";
 
-export function ProfileScreen({ auth, push }: ProfileScreenProps) {
+/** The logout can wait for the push revocation (up to 3 s): a second tap is ignored and the button stays focusable (aria-disabled, not disabled). */
+function LogoutButton({ onLocalLogout }: { onLocalLogout: () => Promise<void> }) {
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const logout = async () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    try { await onLocalLogout(); } catch { /* the session handler never throws; keep the button usable if it does */ } finally {
+      closingRef.current = false;
+      setClosing(false);
+    }
+  };
+  return <Button variant="secondary" onClick={() => void logout()} aria-disabled={closing || undefined}>{closing ? "Cerrando sesión…" : "Cerrar sesión"}</Button>;
+}
+
+export function ProfileScreen({ auth, push, onLocalLogout }: ProfileScreenProps) {
   const [profile, setProfile] = useState<AuthenticatedProfile>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -112,11 +127,9 @@ export function ProfileScreen({ auth, push }: ProfileScreenProps) {
   };
 
   return (
-    <main className="app-shell access-shell">
-      <section className="auth-panel" aria-labelledby="profile-title">
-        <p className="eyebrow">Travellier</p>
+    <main className="app-shell trips-shell with-bottom-nav">
+      <section className="trip-form-panel profile-panel" aria-labelledby="profile-title">
         <h1 id="profile-title">Mi perfil</h1>
-        <Link className="trips-back" to="/trips">Volver a viajes</Link>
         {loading ? <LoadingState label="Cargando perfil…" /> : null}
         {loadError ? (
           <>
@@ -138,9 +151,10 @@ export function ProfileScreen({ auth, push }: ProfileScreenProps) {
             <TextField key={profile.name ?? ""} label="Nombre" name="name" defaultValue={profile.name ?? ""} autoComplete="name" error={nameError} loading={saving} />
             {(profile.name ?? "").trim() === "" ? <p>Todavía no cargaste tu nombre.</p> : null}
             <div className="ui-field">
-              <label className="ui-field__label" htmlFor="profile-avatar">Foto de perfil</label>
+              <span className="ui-field__label" aria-hidden="true">Foto de perfil</span>
+              {/* El selector nativo no habla el idioma de la app: queda accesible pero oculto, y su etiqueta es el botón. */}
               <input
-                id="profile-avatar" type="file" className="ui-control" accept="image/jpeg,image/png,image/webp"
+                id="profile-avatar" type="file" className="ui-visually-hidden profile-upload__input" aria-label="Foto de perfil" accept="image/jpeg,image/png,image/webp"
                 disabled={saving}
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
@@ -155,6 +169,7 @@ export function ProfileScreen({ auth, push }: ProfileScreenProps) {
                 aria-invalid={fileError !== undefined}
                 aria-describedby={fileError ? "profile-avatar-error" : undefined}
               />
+              <label className="ui-button ui-button--secondary profile-upload" htmlFor="profile-avatar"><Icon name="camera" /><span>{selectedFile?.name ?? "Elegir una foto"}</span></label>
               {fileError ? <p id="profile-avatar-error" className="ui-field__error" role="alert">{fileError}</p> : null}
             </div>
             {saveError ? <Feedback variant="error">{saveError}</Feedback> : null}
@@ -163,6 +178,7 @@ export function ProfileScreen({ auth, push }: ProfileScreenProps) {
           </form>
         ) : null}
         {push ? <PushNotices push={push} /> : null}
+        {onLocalLogout ? <div className="profile-session"><LogoutButton onLocalLogout={onLocalLogout} /></div> : null}
       </section>
     </main>
   );

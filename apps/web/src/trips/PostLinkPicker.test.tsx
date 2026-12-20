@@ -18,7 +18,7 @@ const tripId = itineraryId(1), selfId = itineraryId(30), childId = itineraryId(3
 const activityA = itineraryId(40), activityB = itineraryId(41), transportId = itineraryId(50);
 const post = (id: string, description: string | null, parentPostId: string | null = null): PostResponse => ({ id, tripId, authorId: itineraryId(20), description, mapsUrl: null,
   activityId: null, parentPostId, transportId: null, createdAt: "2026-01-02T15:30:00.000Z" });
-const allPosts = [post(selfId, "Mi recuerdo"), post(childId, "Hijo", selfId), post(grandchildId, "Nieto", childId), post(otherId, "Otro recuerdo"), post(siblingId, null)];
+const allPosts = [post(selfId, "Mi recuerdo"), post(childId, "Hijo", selfId), post(grandchildId, "Nieto", childId), post(otherId, "Tarde en el lago"), post(siblingId, null)];
 const itineraryOf = () => ({ ok: true, value: { activities: [
   { id: activityB, title: "Visita al museo", scheduledAt: "2026-09-25T17:00:00.000Z", durationMinutes: null },
   { id: activityA, title: "Paseo por el centro", scheduledAt: "2026-09-25T15:00:00.000Z", durationMinutes: 60 }] } });
@@ -77,43 +77,43 @@ describe("PostLinkPicker", () => {
     const heading = container.querySelector("h1")!;
     expect(document.activeElement).toBe(heading);
     const group = container.querySelector('[role="radiogroup"][aria-label="Vincular a"]')!;
-    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Sin vínculo", "Post", "Actividad"]);
+    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Sin vínculo", "Otro recuerdo", "Actividad"]);
     expect(container.textContent).not.toMatch(/transporte/i);
     expect(list).not.toHaveBeenCalled(); expect(itineraryGet).not.toHaveBeenCalled();
   });
   it("lists every post when creating and only loads posts, with an accessible group", async () => {
     const { container, list, itineraryGet } = await open(newPath);
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(list).toHaveBeenCalledExactlyOnceWith(tripId); expect(itineraryGet).not.toHaveBeenCalled();
     const group = container.querySelector('[role="radiogroup"][aria-label="Recuerdos disponibles"]')!;
     expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim()))
-      .toEqual(["Mi recuerdo", "Hijo", "Nieto", "Otro recuerdo", "Recuerdo sin texto"]);
+      .toEqual(["Mi recuerdo", "Hijo", "Nieto", "Tarde en el lago", "Recuerdo sin texto"]);
   });
   it("when editing, excludes the own post and its descendants", async () => {
     const { container } = await open(editPath);
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     const group = container.querySelector('[role="radiogroup"][aria-label="Recuerdos disponibles"]')!;
-    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Otro recuerdo", "Recuerdo sin texto"]);
+    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Tarde en el lago", "Recuerdo sin texto"]);
   });
   it("Accept writes the chosen post into the draft keeping the typed values, and returns focusing the link button", async () => {
     const { container } = await open(newPath);
-    await click(radio(container, "Post")); await click(radio(container, "Otro recuerdo")); await click(button(container, "Aceptar"));
+    await click(radio(container, "Otro recuerdo")); await click(radio(container, "Tarde en el lago")); await click(button(container, "Aceptar"));
     const result = probe(container);
     expect(result.draft).toEqual({ values: { description: "Texto tipeado", mapsUrl: "https://maps.example/x" },
-      extras: { link: { kind: "post", id: otherId, label: "Otro recuerdo" }, transportId: null, newActivity: null, photos: [], expense: null, split: { payments: null, shares: null }, removePhotoIds: [], removeExpense: false } });
+      extras: { link: { kind: "post", id: otherId, label: "Tarde en el lago" }, transportId: null, newActivity: null, photos: [], expense: null, split: { payments: null, shares: null }, removePhotoIds: [], removeExpense: false } });
     expect(result.state?.focus).toBe("link");
     expect(container.querySelector('[role="radiogroup"]')).toBeNull();
   });
   it("Cancel changes nothing and returns", async () => {
     const original = seeded({ kind: "activity", id: activityA, label: "Paseo" });
     const { container } = await open(newPath, {}, original);
-    await click(radio(container, "Post")); await click(radio(container, "Otro recuerdo")); await click(button(container, "Cancelar"));
+    await click(radio(container, "Otro recuerdo")); await click(radio(container, "Tarde en el lago")); await click(button(container, "Cancelar"));
     expect(probe(container).draft).toEqual(original);
     expect(container.querySelector('[role="radiogroup"]')).toBeNull();
   });
   it("changes from a post to an activity", async () => {
-    const { container, itineraryGet } = await open(newPath, {}, seeded({ kind: "post", id: otherId, label: "Otro recuerdo" }));
-    expect((radio(container, "Post"))!.checked).toBe(true);
+    const { container, itineraryGet } = await open(newPath, {}, seeded({ kind: "post", id: otherId, label: "Tarde en el lago" }));
+    expect((radio(container, "Otro recuerdo"))!.checked).toBe(true);
     await click(radio(container, "Actividad"));
     expect(itineraryGet).toHaveBeenCalledExactlyOnceWith(tripId);
     await click(radio(container, "Visita al museo")); await click(button(container, "Aceptar"));
@@ -138,30 +138,30 @@ describe("PostLinkPicker", () => {
   });
   it("choosing a post drops the preloaded transport and says so", async () => {
     const { container } = await open(newPath, {}, seeded(null, transportId));
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.textContent).toContain("se quitará el transporte");
-    await click(radio(container, "Otro recuerdo")); await click(button(container, "Aceptar"));
+    await click(radio(container, "Tarde en el lago")); await click(button(container, "Aceptar"));
     const result = probe(container);
-    expect(result.draft?.extras).toEqual({ link: { kind: "post", id: otherId, label: "Otro recuerdo" }, transportId: null, newActivity: null, photos: [], expense: null, split: { payments: null, shares: null }, removePhotoIds: [], removeExpense: false });
+    expect(result.draft?.extras).toEqual({ link: { kind: "post", id: otherId, label: "Tarde en el lago" }, transportId: null, newActivity: null, photos: [], expense: null, split: { payments: null, shares: null }, removePhotoIds: [], removeExpense: false });
     expect(result.state?.notice).toContain("Un recuerdo continuación no mantiene otro vínculo directo; se quitó el transporte.");
   });
   it("shows loading, then an empty message, for posts", async () => {
     const pending = deferred<unknown>();
     const { container } = await open(newPath, { list: vi.fn().mockReturnValue(pending.promise) });
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Cargando recuerdos");
     await act(async () => pending.resolve({ ok: true, value: [] }));
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Todavía no hay otros recuerdos para vincular.");
   });
   it("says there is no other post when only the own post and descendants exist", async () => {
     const { container } = await open(editPath, { list: vi.fn().mockResolvedValue({ ok: true, value: allPosts.slice(0, 3) }) });
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Todavía no hay otros recuerdos para vincular.");
   });
   it("shows an error with Retry for posts and recovers", async () => {
     const list = vi.fn().mockResolvedValueOnce({ ok: false, error: { kind: "network" } }).mockResolvedValueOnce({ ok: true, value: allPosts });
     const { container } = await open(newPath, { list });
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("No pudimos cargar los recuerdos");
     await click(button(container, "Reintentar"));
     expect(list).toHaveBeenCalledTimes(2);
@@ -176,13 +176,13 @@ describe("PostLinkPicker", () => {
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Cargando actividades");
     await act(async () => pending.resolve({ ok: true, value: { activities: [] } }));
     expect(container.querySelector('[role="status"]')?.textContent).toContain("Este viaje todavía no tiene actividades.");
-    await click(radio(container, "Post")); await click(radio(container, "Actividad"));
+    await click(radio(container, "Otro recuerdo")); await click(radio(container, "Actividad"));
     expect(itineraryGet).toHaveBeenCalledTimes(1);
   });
   it("un timeout al listar recuerdos tiene su propio texto (T150)", async () => {
     const list = vi.fn().mockResolvedValue({ ok: false, error: { kind: "network", code: "TimeoutError" } });
     const { container } = await open(newPath, { list });
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("La conexión tardó demasiado. Intentá nuevamente.");
     expect(container.querySelector('[role="alert"]')?.textContent).not.toContain("No pudimos cargar los recuerdos");
   });
@@ -195,7 +195,7 @@ describe("PostLinkPicker", () => {
   it("una conexión caída conserva el texto de siempre (T150)", async () => {
     const list = vi.fn().mockResolvedValue({ ok: false, error: { kind: "network", code: "NetworkError" } });
     const { container } = await open(newPath, { list });
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("No pudimos cargar los recuerdos");
     expect(container.querySelector('[role="alert"]')?.textContent).not.toContain("tardó demasiado");
   });
@@ -204,7 +204,7 @@ describe("PostLinkPicker", () => {
     const { container, list } = await open(newPath, { itineraryGet });
     await click(radio(container, "Actividad"));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("No pudimos cargar las actividades");
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(list).toHaveBeenCalledTimes(1); expect(radio(container, "Otro recuerdo")).toBeDefined();
     await click(radio(container, "Actividad"));
@@ -225,7 +225,7 @@ describe("PostLinkPicker", () => {
   it("offers the spontaneous activity only inside Actividad", async () => {
     const { container } = await open(newPath);
     expect(container.textContent).not.toContain("Crear actividad espontánea");
-    await click(radio(container, "Post"));
+    await click(radio(container, "Otro recuerdo"));
     expect(container.textContent).not.toContain("Crear actividad espontánea");
   });
   it("with onCreateSpontaneous the button is enabled and calls it once", async () => {
@@ -305,7 +305,7 @@ describe("PostLinkPicker", () => {
     });
     it("Cancel followed at once by Accept does not write the chosen link and goes back once", async () => {
       const container = await mountBrowser();
-      await click(radio(container, "Post")); await click(radio(container, "Otro recuerdo"));
+      await click(radio(container, "Otro recuerdo")); await click(radio(container, "Tarde en el lago"));
       const cancel = button(container, "Cancelar")!, accept = button(container, "Aceptar")!;
       const go = vi.spyOn(window.history, "go");
       await act(async () => {

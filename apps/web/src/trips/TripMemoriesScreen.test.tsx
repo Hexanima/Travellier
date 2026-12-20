@@ -41,11 +41,10 @@ describe("TripMemoriesScreen", () => {
     const container = await render(vi.fn().mockResolvedValue({ ok: true, value: [] }));
     expect(Array.from(container.querySelectorAll("a")).some((item) => item.textContent === "Fotos" || item.getAttribute("href")?.endsWith("/memories/photos"))).toBe(false);
   });
-  it("shows text or a placeholder, the local publication date and an edit link", async () => {
+  it("shows text or a placeholder, and the local publication date", async () => {
     const container = await render(vi.fn().mockResolvedValue({ ok: true, value: [post(11, "2026-01-02T15:30:00.000Z", null)] }));
     expect(container.textContent).toContain("Recuerdo sin texto.");
-    expect(container.textContent).toMatch(/Publicado .*2026.*12:30/);
-    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${itineraryId(11)}/edit"]`)?.textContent).toBe("Editar");
+    expect(container.querySelector(".author-line")?.textContent).toMatch(/2026.*12:30/);
     expect(container.querySelector(`a[href="/trips/${tripId}/memories/new"]`)?.textContent).toBe("Nuevo recuerdo");
   });
   it("shows the loading state and then the empty state with a creation link", async () => {
@@ -195,12 +194,11 @@ describe("TripMemoriesScreen detail links and restoration", () => {
   const listOf = (...posts: PostResponse[]) => vi.fn().mockResolvedValue({ ok: true, value: posts });
   const last = () => seen[seen.length - 1];
 
-  it("links each excerpt to the detail and keeps Editar and Nuevo recuerdo", async () => {
+  it("links each excerpt to the detail and keeps Nuevo recuerdo", async () => {
     const container = await open(listOf(post(11, "2026-01-02T10:00:00.000Z"), post(12, "2026-01-03T10:00:00.000Z", null)));
     expect(texts(container)).toEqual(["Recuerdo sin texto.", "Recuerdo 11"]);
-    expect(container.querySelector(`li[data-memory="${itineraryId(11)}"] a[href="/trips/${tripId}/memories/${itineraryId(11)}"]`)?.textContent).toBe("Recuerdo 11");
-    expect(container.querySelector(`li[data-memory="${itineraryId(12)}"] a[href="/trips/${tripId}/memories/${itineraryId(12)}"]`)?.textContent).toBe("Recuerdo sin texto.");
-    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${itineraryId(11)}/edit"]`)?.textContent).toBe("Editar");
+    expect(container.querySelector(`li[data-memory="${itineraryId(11)}"] a[href="/trips/${tripId}/memories/${itineraryId(11)}"]`)?.textContent).toBe("Ver recuerdo: Recuerdo 11");
+    expect(container.querySelector(`li[data-memory="${itineraryId(12)}"] a[href="/trips/${tripId}/memories/${itineraryId(12)}"]`)?.textContent).toBe("Ver recuerdo sin texto");
     expect(container.querySelector(`a[href="/trips/${tripId}/memories/new"]`)?.textContent).toBe("Nuevo recuerdo");
   });
   it("shows posts dated outside the trip, newest first and unfiltered", async () => {
@@ -279,28 +277,19 @@ describe("TripMemoriesScreen detail links and restoration", () => {
   });
 });
 
-describe("TripMemoriesScreen authorship (T125)", () => {
+describe("TripMemoriesScreen: quién publicó", () => {
   const author = itineraryId(20), someone = itineraryId(21);
-  const people = (currentUserId: string) => vi.fn().mockResolvedValue({ ok: true, value: { currentUserId, members: [{ userId: author, name: "Ana" }, { userId: someone, name: "Beto" }] } });
-  const editLink = (container: HTMLElement, n: number) => container.querySelector<HTMLAnchorElement>(`a[href="/trips/${tripId}/memories/${itineraryId(n)}/edit"]`);
   const list = () => vi.fn().mockResolvedValue({ ok: true, value: [post(11, "2026-01-02T10:00:00.000Z")] });
-  it("offers «Editar» to the author", async () => {
-    const container = await render(list(), undefined, people(author));
-    expect(editLink(container, 11)?.textContent).toBe("Editar");
+  const name = (container: HTMLElement) => container.querySelector(".author-line__name")?.textContent;
+  const people = (currentUserId: string) => vi.fn().mockResolvedValue({ ok: true, value: { currentUserId, members: [{ userId: author, name: "Ana" }, { userId: someone, name: "Beto" }] } });
+  it("names the author, or «Vos» for the own ones", async () => {
+    expect(name(await render(list(), undefined, people(someone)))).toBe("Ana");
+    expect(name(await render(list(), undefined, people(author)))).toBe("Vos");
   });
-  it("offers only «Editar gasto» (same route) to another member", async () => {
-    const container = await render(list(), undefined, people(someone));
-    expect(editLink(container, 11)?.textContent).toBe("Editar gasto");
-    expect(Array.from(container.querySelectorAll("a")).some((item) => item.textContent === "Editar")).toBe(false);
-  });
-  it("offers only «Editar gasto» to a former member of the trip (not listed)", async () => {
-    const container = await render(list(), undefined, people(itineraryId(22)));
-    expect(editLink(container, 11)?.textContent).toBe("Editar gasto");
-  });
-  it("keeps the listing usable and offers «Editar» when the member list fails", async () => {
+  it("keeps the listing usable when the member list fails", async () => {
     const container = await render(list(), undefined, vi.fn().mockResolvedValue({ ok: false, error: { kind: "network" } }));
     expect(texts(container)).toEqual(["Recuerdo 11"]);
-    expect(editLink(container, 11)?.textContent).toBe("Editar");
+    expect(name(container)).toBe("Integrante");
   });
 });
 

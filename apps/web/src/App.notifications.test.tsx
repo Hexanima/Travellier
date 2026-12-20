@@ -106,14 +106,14 @@ describe("App notices center", () => {
     expect(document.querySelectorAll("li")).toHaveLength(1);
   });
 
-  it("opens the post and its «Volver a avisos» leads back to the list", async () => {
+  it("opens the post and «Volver» leads back to the list", async () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: detail() });
     await render("/notifications", makeFetch({ notifications: [postNotice()] }), postApis(get));
     await click(find("a", "Abrir recuerdo"));
     expect(pathOf()).toBe(`/trips/${tripId}/memories/${postId}`);
     expect(get).toHaveBeenCalledWith(tripId, postId);
     expect(document.body.textContent).toContain("Atardecer");
-    await click(find("a", "Volver a avisos"));
+    await click(find("button", "Volver"));
     expect(pathOf()).toBe("/notifications");
   });
 
@@ -144,7 +144,7 @@ describe("App notices center", () => {
     await click(find("a", "Abrir recuerdo"));
     expect(document.body.textContent).toContain("Este recuerdo ya no está disponible para tu cuenta.");
     expect(document.body.textContent).not.toContain("Atardecer");
-    await click(find("a", "Volver a avisos"));
+    await click(find("button", "Volver"));
     expect(pathOf()).toBe("/notifications");
   });
 
@@ -226,6 +226,7 @@ describe("App notices tied to the session", () => {
     await render("/trips", makeFetch(), { noticePort: t.port, ...trips });
     await t.foreground(data("post.created", { postId }));
     expect(announced()).toBe(true);
+    await click(document.querySelector('.bottom-nav a[href="/profile"]'));
     await click(find("button", "Cerrar sesión"));
     expect(pathOf()).toBe("/login");
     expect(announced()).toBe(false);

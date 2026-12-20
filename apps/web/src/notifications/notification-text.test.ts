@@ -141,3 +141,18 @@ describe("parity with the push text contract of the domain (T135)", () => {
     for (const line of noticeBodyLines({ type, payload: payloads[type] } as unknown as NoticeEvent)) expect(lines).toContain(line);
   });
 });
+
+describe("avisos con los nombres del viaje", () => {
+  const people = { names: new Map([[itineraryId(5), "Ana"]]), currentUserId: itineraryId(8), loaded: true } as never;
+  const context = { trip: "Bariloche", people, activities: new Map([[itineraryId(11), "Caminata"]]), posts: new Map([[itineraryId(10), "Arriba soplaba  un viento\ntremendo"]]) };
+  const posted = () => item("post.created", { postId: itineraryId(10), actorId: itineraryId(5), activityId: null });
+  it("dice quién y sobre qué", () => {
+    expect(describeNotification(posted(), UTC, context)).toMatchObject({ headline: "Ana publicó un recuerdo", lines: ["«Arriba soplaba un viento tremendo»"] });
+    const created = item("activity.created", { activityId: itineraryId(11), actorId: itineraryId(5), scheduledAt: "2026-12-20T13:00:00.000Z", durationMinutes: null });
+    expect(describeNotification(created, UTC, context).headline).toBe("Ana creó «Caminata»");
+  });
+  it("sin contexto, o si la persona ya no está en el grupo, conserva el texto común con el push", () => {
+    expect(describeNotification(posted(), UTC).headline).toBe("Hay un recuerdo nuevo");
+    expect(describeNotification(posted(), UTC, { people: { names: new Map(), currentUserId: itineraryId(8), loaded: true } as never }).headline).toBe("Hay un recuerdo nuevo");
+  });
+});

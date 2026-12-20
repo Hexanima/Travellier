@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyTrips, isFinished, nextBoundaryMs, parseFilter } from "./trip-list-filter.js";
+import { classifyTrips, isFinished, isOngoing, nextBoundaryMs, parseFilter, sortActive, sortFinished } from "./trip-list-filter.js";
 import type { TripListItem } from "./trip-management-api.js";
 
 const item = (id: string, startAt: string | null, endAt: string | null): TripListItem =>
@@ -76,5 +76,19 @@ describe("parseFilter", () => {
   it("is finished only for exactly that value", () => {
     expect(parseFilter("finished")).toBe("finished");
     for (const raw of [null, undefined, "", "active", "Finished", "finished ", "x", "finished,active"]) expect(parseFilter(raw)).toBe("active");
+  });
+});
+
+describe("orden de los viajes", () => {
+  const now = Date.parse("2026-12-20T12:00:00.000Z");
+  const listed = (name: string, startAt: string | null, endAt: string | null) => ({ id: name, name, startAt, endAt }) as unknown as Parameters<typeof isOngoing>[0];
+  it("primero el que está en curso, después los próximos por fecha y al final los que no tienen fechas", () => {
+    const trips = [listed("sin fecha", null, null), listed("marzo", "2027-03-01T00:00:00.000Z", "2027-03-10T00:00:00.000Z"), listed("enero", "2027-01-01T00:00:00.000Z", "2027-01-10T00:00:00.000Z"),
+      listed("en curso", "2026-12-12T00:00:00.000Z", "2027-01-12T00:00:00.000Z")];
+    expect(sortActive(trips, now).map((trip) => trip.name)).toEqual(["en curso", "enero", "marzo", "sin fecha"]);
+    expect(trips.map((trip) => isOngoing(trip, now))).toEqual([false, false, false, true]);
+  });
+  it("los finalizados, del más reciente al más viejo", () => {
+    expect(sortFinished([listed("2024", null, "2024-01-01T00:00:00.000Z"), listed("2025", null, "2025-01-01T00:00:00.000Z")]).map((trip) => trip.name)).toEqual(["2025", "2024"]);
   });
 });

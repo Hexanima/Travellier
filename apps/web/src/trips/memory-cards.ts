@@ -48,4 +48,4 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export const likeLabel = (count: number) => plural(count, "me gusta", "me gusta");
 export const commentLabel = (count: number) => plural(count, "comentario", "comentarios");
 /** Las continuaciones de la cadena del recuerdo. */
-export const chainLabel = (count: number) => plural(count, "cadena", "cadenas");
+export const chainLabel = (count: number) => plural(count, "continuación", "continuaciones");

@@ -36,8 +36,8 @@ export const balanceLabels = (balance: TripBalance, people: PhotoPeople): ((user
   };
 };
 
-export const memberStatus = (netCents: number, currency: ExpenseCurrency): string =>
-  netCents > 0 ? `Tiene a favor ${formatCents(netCents, currency)}` : netCents < 0 ? `Debe ${formatCents(-netCents, currency)}` : "Sin saldo pendiente";
+export const memberStatus = (netCents: number, currency: ExpenseCurrency, own = false): string =>
+  netCents > 0 ? `${own ? "Tenés" : "Tiene"} a favor ${formatCents(netCents, currency)}` : netCents < 0 ? `${own ? "Debés" : "Debe"} ${formatCents(-netCents, currency)}` : "Sin saldo pendiente";
 /** A suggestion: the app does not register what is later done outside it. */
 export const isCurrentUser = (people: PhotoPeople, userId: string): boolean => people.loaded && userId === people.currentUserId;
 /** The voseo depends on who the people are (`fromIsMe`/`toIsMe`, decided by id), never on their label. */

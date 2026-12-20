@@ -103,13 +103,21 @@ describe("PostDetailScreen content", () => {
     expect(container.querySelector('a[href^="http://"]')).toBeNull();
     expect(container.textContent).not.toContain("Abrir en Maps");
   });
-  it("shows generic link labels for an activity root and a transport", async () => {
-    const withActivity = await open(vi.fn().mockResolvedValue(ok(detail(5, { rootActivityId: itineraryId(8) }))));
-    expect(withActivity.container.textContent).toContain("Vinculado a una actividad");
-    expect(withActivity.container.textContent).not.toContain("Vinculado a un transporte");
-    const withTransport = await open(vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { transportId: itineraryId(9) } }))));
-    expect(withTransport.container.textContent).toContain("Vinculado a un transporte");
-    expect(withTransport.container.textContent).not.toContain("Vinculado a una actividad");
+  it("links the activity by its title, or by a generic label when the server does not send it", async () => {
+    const href8 = `/trips/${tripId}/itinerary?activity=${itineraryId(8)}`;
+    const named = await open(vi.fn().mockResolvedValue(ok({ ...detail(5, { rootActivityId: itineraryId(8) }), rootActivityTitle: "Caminata al cerro" })));
+    expect(byText(named.container, "a", "Caminata al cerro")?.getAttribute("href")).toBe(href8);
+    expect(byText(named.container, "a", "Ver transporte")).toBeUndefined();
+    const unnamed = await open(vi.fn().mockResolvedValue(ok(detail(5, { rootActivityId: itineraryId(8) }))));
+    expect(byText(unnamed.container, "a", "Ver actividad")?.getAttribute("href")).toBe(href8);
+  });
+  it("says who published it and shows its expense, with a notice while payments or split are missing", async () => {
+    const api = extras({ members: vi.fn().mockResolvedValue(ok2({ currentUserId: itineraryId(21), members: [{ userId: itineraryId(20), name: "Ana" }, { userId: itineraryId(21), name: "Beto" }] })) });
+    const expense = { totalAmount: 1500, currency: "ARS" as const, breakdown: "Entradas", payments: [], shares: [], completeness: { status: "incomplete" as const, reasons: [] } };
+    const { container } = await open(vi.fn().mockResolvedValue(ok({ ...detail(5), expense } as never)), 5, undefined, api);
+    expect(container.querySelector(".memory-content .author-line__name")?.textContent).toBe("Ana");
+    expect(container.querySelector(".memory-facts")?.textContent).toMatch(/ARS.*1\.500,00.*Entradas.*Falta completar los pagos o el reparto/);
+    expect(byText(container, "a", "Editar gasto")).toBeTruthy();
   });
   it("offers «Ver transporte» only for a post linked directly to a transport, pointing to its detail in the itinerary", async () => {
     const withTransport = await open(vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { transportId: itineraryId(9) } }))));
@@ -127,7 +135,7 @@ describe("PostDetailScreen content", () => {
     expect(previous?.textContent).toContain("Resumen 3");
     expect(previous?.textContent).toMatch(/2026/);
     const next = section(container, "Continuaciones");
-    expect(Array.from(next?.querySelectorAll("li a") ?? []).map((link) => [link.getAttribute("href"), link.textContent])).toEqual([[href(7), "Resumen 7"], [href(6), "Recuerdo sin texto."]]);
+    expect(Array.from(next?.querySelectorAll("li a") ?? []).map((link) => [link.getAttribute("href"), link.lastElementChild?.textContent])).toEqual([[href(7), "Resumen 7"], [href(6), "Recuerdo sin texto."]]);
     expect(next?.querySelector("ul, ol")?.getAttribute("aria-label")).toBe("Continuaciones");
     expect(get).toHaveBeenCalledTimes(1);
   });
@@ -491,8 +499,10 @@ describe("PostDetailScreen navigation", () => {
   });
   it("goes back to the diary when there is no origin and no history", async () => {
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5))));
-    expect(byText(container, "a", "Volver al diario")?.getAttribute("href")).toBe(base);
-    await click(byText(container, "button", "Volver"));
+    const back = byText(container, "a", "Volver al diario");
+    expect(back?.getAttribute("href")).toBe(base);
+    expect(byText(container, "button", "Volver")).toBeUndefined();
+    await click(back);
     expect(last().pathname).toBe(base);
   });
   it("goes back to a valid origin when there is no history, restoring its place", async () => {
@@ -500,7 +510,7 @@ describe("PostDetailScreen navigation", () => {
     const origin = { path: `/trips/${tripId}/itinerary`, search: "?x=1", label: "itinerario", anchor, scrollY: 250 };
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5))), 5, { origin });
     expect(byText(container, "a", "Volver al itinerario")?.getAttribute("href")).toBe(`/trips/${tripId}/itinerary?x=1`);
-    await click(byText(container, "button", "Volver"));
+    await click(byText(container, "a", "Volver al itinerario"));
     expect(last().pathname).toBe(`/trips/${tripId}/itinerary`);
     expect(last().search).toBe("?x=1");
     expect(last().state).toEqual({ restore: { anchor, scrollY: 250 } });
@@ -511,7 +521,7 @@ describe("PostDetailScreen navigation", () => {
     const path = `/trips/${tripId}/memories/photos`;
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5))), 5, { origin: { path, label: "fotos", anchor, scrollY: 90, viewer: true } });
     expect(byText(container, "a", "Volver a las fotos")?.getAttribute("href")).toBe(path);
-    await click(byText(container, "button", "Volver"));
+    await click(byText(container, "a", "Volver a las fotos"));
     expect(last().pathname).toBe(path);
     expect(last().state).toEqual({ photo, restore: { anchor, scrollY: 90, panel: "photos" } });
   });
@@ -519,7 +529,7 @@ describe("PostDetailScreen navigation", () => {
     const anchor = `data-photo=${itineraryId(9)}`;
     const path = `/trips/${tripId}/memories/photos`;
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5))), 5, { origin: { path, label: "fotos", anchor, scrollY: 90 } });
-    await click(byText(container, "button", "Volver"));
+    await click(byText(container, "a", "Volver a las fotos"));
     expect(last().state).toEqual({ restore: { anchor, scrollY: 90, panel: "photos" } });
   });
   it.each([["another trip", `/trips/${itineraryId(2)}/itinerary`], ["an external url", "https://evil.test/x"], ["a protocol-relative url", "//evil.test/x"]])(
@@ -527,7 +537,7 @@ describe("PostDetailScreen navigation", () => {
       const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5))), 5, { origin: { path, label: "itinerario" } });
       expect(byText(container, "a", "Volver al diario")?.getAttribute("href")).toBe(base);
       expect(container.querySelector('a[href*="evil"]')).toBeNull();
-      await click(byText(container, "button", "Volver"));
+      await click(byText(container, "a", "Volver al diario"));
       expect(last().pathname).toBe(base);
     });
   it("goes back one level in the app history instead of jumping to the origin", async () => {
@@ -546,7 +556,6 @@ describe("PostDetailScreen navigation", () => {
     expect(get).toHaveBeenLastCalledWith(tripId, itineraryId(7));
     expect(container.textContent).toContain("Recuerdo 7");
     expect(container.textContent).not.toContain("Recuerdo 5");
-    expect(byText(container, "a", "Volver al itinerario")?.getAttribute("href")).toBe(`/trips/${tripId}/itinerary`);
     expect(document.activeElement).toBe(container.querySelector("h1"));
     await click(byText(container, "button", "Volver"));
     expect(last().pathname).toBe(href(5));
@@ -565,18 +574,18 @@ describe("PostDetailScreen authorship (T125)", () => {
     expect(byText(container, "a", "Editar gasto")).toBeUndefined();
     expect(byText(container, "a", "Continuar recuerdo")).toBeTruthy();
   });
-  it("offers «Editar gasto» (same route, focused on the expense) and «Continuar recuerdo» to another member", async () => {
+  it("offers «Agregar gasto» when there is none (same route, focused on the expense) and «Continuar recuerdo» to another member", async () => {
     const { container } = await open(get(), 5, undefined, people(someone));
     expect(byText(container, "a", "Editar")).toBeUndefined();
-    await click(byText(container, "a", "Editar gasto"));
+    await click(byText(container, "a", "Agregar gasto"));
     expect(last().pathname).toBe(`${href(5)}/edit`);
     expect((last().state as { focus?: string; origin?: unknown }).focus).toBe("expense");
     expect((last().state as { origin?: unknown }).origin).toBeTruthy();
   });
-  it("offers «Editar gasto» and «Continuar recuerdo» for a memory whose author is a former member", async () => {
+  it("offers «Agregar gasto» and «Continuar recuerdo» for a memory whose author is a former member", async () => {
     const { container } = await open(vi.fn().mockResolvedValue(ok(detail(5, { postExtra: { authorId: itineraryId(23) } }))), 5, undefined, people(author));
     expect(byText(container, "a", "Editar")).toBeUndefined();
-    expect(byText(container, "a", "Editar gasto")).toBeTruthy();
+    expect(byText(container, "a", "Agregar gasto")).toBeTruthy();
     expect(byText(container, "a", "Continuar recuerdo")).toBeTruthy();
   });
   it("offers «Editar» when the member list cannot be read", async () => {

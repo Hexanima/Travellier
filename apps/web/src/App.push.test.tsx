@@ -90,6 +90,8 @@ const render = async (storage: NativeSessionStorage, path = "/trips", nativeApp 
 };
 const pathOf = (container: HTMLElement) => container.querySelector("[data-testid=path]")?.textContent;
 const logout = async (container: HTMLElement) => {
+  // «Cerrar sesión» vive en Perfil, a un toque de la barra principal.
+  await act(async () => { container.querySelector('.bottom-nav a[href="/profile"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })); });
   const button = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cerrar sesión");
   expect(button).toBeDefined();
   await act(async () => { button!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });

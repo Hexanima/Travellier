@@ -19,11 +19,13 @@ type Props = { request: ActivityDialogRequest; itinerary: TripItineraryResponse;
   onRemoved: (activityId: string, outcome: "removed" | "gone") => void;
   /** A participation write or conflict confirmation for this activity is pending: removal waits. */
   busy?: boolean; participation?: ReactNode;
+  /** Who goes to the activity (detail only). */
+  attendance?: ReactNode;
   /** Recuerdos and Fotos of the activity (detail only); rendered below the details. */
   memories?: ReactNode };
 type DetailState = { kind: "loading" } | { kind: "error"; error: TripFailure } | { kind: "detail" | "edit"; value: ActivityResponse };
 
-export function ActivityDialog({ request, itinerary, timeZone, activities, onClose, onSaved, onRemoved, busy = false, participation, memories }: Props) {
+export function ActivityDialog({ request, itinerary, timeZone, activities, onClose, onSaved, onRemoved, busy = false, participation, attendance, memories }: Props) {
   const [state, setState] = useState<DetailState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -32,6 +34,9 @@ export function ActivityDialog({ request, itinerary, timeZone, activities, onClo
   // Synchronous guard: two clicks in the same tick must send a single DELETE (state would not be updated yet).
   const removingRef = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Closing with the × or the backdrop goes through the form while there is one: with unsaved changes it asks first.
+  const exitRef = useRef<(() => void) | null>(null);
+  const close = () => { if (exitRef.current) exitRef.current(); else onClose(); };
   const removeTrigger = useRef<HTMLElement | null>(null);
   const wasConfirming = useRef(false);
   useEffect(() => {
@@ -63,7 +68,7 @@ export function ActivityDialog({ request, itinerary, timeZone, activities, onClo
   const selection = request.kind === "create" ? request.selection : day && segment ? { ...segment, date: day.date } : undefined;
   const context = selection ? { tripId: itinerary.tripId, days: itinerary.days, timeZone, selection } : undefined;
   const range = state.kind === "detail" ? formatActivityRange(state.value, timeZone) : undefined;
-  const timestamp = new Intl.DateTimeFormat("es-AR", { timeZone, dateStyle: "full", timeStyle: "short" });
+  const timestamp = new Intl.DateTimeFormat("es-AR", { timeZone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const confirmRemoval = async () => {
     if (removingRef.current || !existing) return;
     removingRef.current = true; setRemoval("deleting"); setRemovalError(undefined);
@@ -79,8 +84,8 @@ export function ActivityDialog({ request, itinerary, timeZone, activities, onClo
   };
   const cancelRemoval = () => { if (!removingRef.current) { setRemoval("idle"); setRemovalError(undefined); } };
   return <><div className="activity-dialog"><Modal isOpen title={request.kind === "create" ? "Nueva actividad" : state.kind === "edit" ? "Editar actividad" : "Detalle de actividad"}
-    loading={saving || removal === "deleting"} onClose={onClose}>
-    {request.kind === "create" && context ? <ActivityForm context={context} activities={activities} knownActivities={itinerary.activities} onSaved={onSaved} onBusyChange={setSaving} onExit={onClose} /> : null}
+    loading={saving || removal === "deleting"} onClose={close}>
+    {request.kind === "create" && context ? <ActivityForm context={context} activities={activities} knownActivities={itinerary.activities} onSaved={onSaved} onBusyChange={setSaving} onExit={onClose} exitRef={exitRef} /> : null}
     {request.kind === "detail" ? <>
       {state.kind === "loading" ? <LoadingState label="Cargando actividad…" /> : null}
       {state.kind === "error" ? <div className="activity-detail">
@@ -92,17 +97,20 @@ export function ActivityDialog({ request, itinerary, timeZone, activities, onClo
       </div> : null}
       {state.kind === "detail" ? <div className="activity-detail">
         <h3>{state.value.title}</h3>
-        {participation}
-        <p><time dateTime={state.value.scheduledAt}>{timestamp.format(new Date(state.value.scheduledAt))}</time><br />{range?.endIso ? <>Hasta <time dateTime={range.endIso}>{range.end}</time>{range.endDateLabel ? ` del ${range.endDateLabel}` : ""}
-          <br />Duración: {formatDuration(state.value.durationMinutes!)}<br /></> : null}<span className="activity-context">Horarios en {timeZone}</span></p>
+        <p><time dateTime={state.value.scheduledAt}>{timestamp.format(new Date(state.value.scheduledAt))}</time>{range?.endIso ? <><br />Hasta <time dateTime={range.endIso}>{range.end}</time>{range.endDateLabel ? ` del ${range.endDateLabel}` : ""}
+          {" · "}{formatDuration(state.value.durationMinutes!)}</> : null}</p>
         {state.value.description ? <p className="activity-description">{state.value.description}</p> : null}
         <LocationPreview value={state.value.mapsUrl} context="activity" />
+        {participation}
+        {attendance}
+        {memories}
+        <div className="activity-manage">
         {context ? <Button variant="secondary" onClick={() => setState({ kind: "edit", value: state.value })}>Editar actividad</Button>
           : <Feedback variant="error">El día de esta actividad cambió. Cerrá el detalle y volvé a cargar el itinerario.</Feedback>}
-        <Button error disabled={busy} onClick={(event) => { removeTrigger.current = event.currentTarget; setRemoval("confirming"); setRemovalError(undefined); }}>Eliminar actividad</Button>
-        {memories}
+        <Button variant="quiet" error disabled={busy} onClick={(event) => { removeTrigger.current = event.currentTarget; setRemoval("confirming"); setRemovalError(undefined); }}>Eliminar actividad</Button>
+        </div>
       </div> : null}
-      {state.kind === "edit" && context ? <ActivityForm context={context} activities={activities} existing={state.value} onSaved={onSaved} onBusyChange={setSaving} onExit={onClose} /> : null}
+      {state.kind === "edit" && context ? <ActivityForm context={context} activities={activities} existing={state.value} onSaved={onSaved} onBusyChange={setSaving} onExit={onClose} exitRef={exitRef} /> : null}
     </> : null}
   </Modal></div>
   {removal !== "idle" && existing ? <div className="activity-confirm-layer"><Modal isOpen closeOnEscape title="Eliminar actividad"

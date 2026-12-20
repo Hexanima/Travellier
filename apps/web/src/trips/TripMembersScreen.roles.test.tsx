@@ -32,7 +32,7 @@ const alertText = () => document.querySelector('[role="alert"]')?.textContent ??
 const gestionar = (name: string) => act(async () => document.querySelector<HTMLButtonElement>(`[aria-label="Gestionar a ${name}"]`)?.click());
 const acknowledge = () => act(async () => document.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')?.click());
 const badges = () => Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.querySelector(".trip-member-role")?.textContent);
-const names = () => Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.firstElementChild?.textContent);
+const names = () => Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.querySelector(".trip-member-name")?.textContent);
 
 type Api = Record<"setRole" | "transferOwnership" | "leave" | "expel", ReturnType<typeof vi.fn>>;
 

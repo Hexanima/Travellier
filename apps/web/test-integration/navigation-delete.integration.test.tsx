@@ -164,25 +164,25 @@ describe("T104 eliminar actividad y navegacion del Trip (cliente conectado)", ()
     // La tarjeta de Mis viajes es un unico enlace de bloque al itinerario del viaje.
     const openTripCard = () => click(document.querySelector(`.trips-item a.trips-item-open[href="/trips/${group.tripId}/itinerary"]`), "tarjeta del viaje");
 
-    it("Itinerario, Diario y Grupo comparten la cabecera y las pestanas; el Diario tiene Posts y Fotos", async () => {
+    it("Itinerario, Diario y Grupo comparten la cabecera y las pestanas; el Diario tiene Recuerdos y Fotos", async () => {
       mate = await post(group.owner, { description: "Mate en la plaza" });
       cafe = await post(group.owner, { description: "Cafe de la tarde", activityId: (await createActivity(group, group.owner, { title: "Cafe", ...utc(AT.cafe), durationMinutes: 30 })).id });
       await openItinerary(group.admin);
       await waitFor(() => headerName() === "Córdoba 2099", "nombre del viaje en la cabecera");
       const header = headerNode();
-      expect(Array.from(document.querySelectorAll('[role="tab"]')).map((item) => item.textContent)).toEqual(["Itinerario", "Diario", "Grupo", "Posts", "Fotos"].slice(0, 3));
+      expect(Array.from(document.querySelectorAll('[role="tab"]')).map((item) => item.textContent)).toEqual(["Itinerario", "Diario", "Grupo", "Recuerdos", "Fotos"].slice(0, 3));
       expect(selectedTabs()).toEqual(["Itinerario"]);
       await click(tab("Diario"), "pestana Diario");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories`, "ruta del diario");
       await waitForText("Mate en la plaza");
       expect(headerNode()).toBe(header);
-      expect(selectedTabs()).toEqual(["Diario", "Posts"]);
+      expect(selectedTabs()).toEqual(["Diario", "Recuerdos"]);
       expect(tab("Fotos")).toBeDefined();
       await click(tab("Fotos"), "panel Fotos");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories/photos`, "ruta de fotos");
       expect(headerNode()).toBe(header);
       expect(selectedTabs()).toEqual(["Diario", "Fotos"]);
-      await click(tab("Posts"), "panel Posts");
+      await click(tab("Recuerdos"), "panel Recuerdos");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories`, "ruta del diario");
       await click(tab("Grupo"), "pestana Grupo");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/members`, "ruta del grupo");
@@ -199,20 +199,20 @@ describe("T104 eliminar actividad y navegacion del Trip (cliente conectado)", ()
       await waitFor(() => selectedChip() === localDay(AT.cafe), "dia del cafe");
       await click(tab("Diario"), "pestana Diario");
       await waitForText("Mate en la plaza");
-      await clickLink("Mate en la plaza");
+      await click(document.querySelector(`li[data-memory="${mate}"] a`), "tarjeta del recuerdo");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories/${mate}`, "detalle del post");
       expect(document.querySelector('[aria-label="Secciones del viaje"]')).toBeNull();
-      await click(linkByText("Volver al diario"), "volver al diario");
+      await click(button("Volver"), "volver al diario");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories`, "diario");
       await waitForText("Mate en la plaza");
-      expect(selectedTabs()).toEqual(["Diario", "Posts"]);
+      expect(selectedTabs()).toEqual(["Diario", "Recuerdos"]);
       await unmountAll();
       // Desde el itinerario: el recuerdo de la actividad abre su detalle y vuelve al mismo dia.
       await openItinerary(group.admin, group.tripId, `?day=${localDay(AT.cafe)}`);
       await waitForText("Cafe de la tarde");
       await clickLink("Cafe de la tarde");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/memories/${cafe}`, "detalle desde el itinerario");
-      await click(linkByText("Volver al itinerario"), "volver al itinerario");
+      await click(button("Volver"), "volver al itinerario");
       await waitFor(() => currentPath() === `/trips/${group.tripId}/itinerary`, "itinerario");
       await waitFor(() => selectedChip() === localDay(AT.cafe), "dia conservado");
       await waitForText("Cafe de la tarde");

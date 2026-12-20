@@ -87,10 +87,10 @@ describe("MemoryPhotoCarousel", () => {
     let settle: (value: unknown) => void = () => {};
     const list = vi.fn().mockReturnValue(new Promise((resolve) => { settle = resolve; }));
     const container = await render(list);
-    expect(byText(container, "h2", "Fotos")).toBeUndefined();
+    expect(byText(container, "h3", "Fotos")).toBeUndefined();
     expect(container.querySelector("section")).toBeNull();
     await act(async () => { settle(ok([photo(30, 0)])); });
-    expect(byText(container, "h2", "Fotos")).toBeTruthy();
+    expect(byText(container, "h3", "Fotos")).toBeTruthy();
   });
   it("un recuerdo ajeno o inexistente explica la falta de acceso y no ofrece reintento", async () => {
     for (const kind of ["not-found", "forbidden"] as const) {

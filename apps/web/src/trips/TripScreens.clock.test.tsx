@@ -36,7 +36,7 @@ async function renderTrips(list: List, now?: () => number) {
   roots.push(root);
   await act(async () => root.render(
     <MemoryRouter initialEntries={["/trips"]}>
-      <Routes><Route path="/trips" element={<TripsListScreen trips={{ list }} onLocalLogout={async () => undefined} {...(now ? { now } : {})} />} /></Routes>
+      <Routes><Route path="/trips" element={<TripsListScreen trips={{ list }} {...(now ? { now } : {})} />} /></Routes>
     </MemoryRouter>,
   ));
   return { container, unmount: async () => act(async () => root.unmount()) };

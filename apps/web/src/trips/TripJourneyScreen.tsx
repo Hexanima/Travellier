@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, LoadingState, Modal, TextField } from "../components/index.js";
+import { Button, Feedback, LoadingState, Modal, TextField, Icon } from "../components/index.js";
 import { TransportCostSummary } from "./TransportCostSummary.js";
 import type { TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
-import { TransportForm, type TransportSaveCoordinator } from "./TransportForm.js";
+import { TransportSection } from "./TransportSection.js";
+import type { TransportSaveCoordinator } from "./TransportForm.js";
 import type { JourneyDestination, JourneyTransport, TransportDirection, TripJourneyApi } from "./trip-journey-api.js";
 import type { TripDetail, TripManagementApi } from "./trip-management-api.js";
 
@@ -210,7 +211,7 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
   return (
     <main className="app-shell trips-shell">
       <div className="trips-panel journey-panel">
-        <Link className="trips-back" to={`/trips/${tripId}/itinerary`}>Volver al itinerario</Link>
+        <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
         <header className="journey-header">
           <h1>Destinos y transportes</h1>
           {trip ? <p>{trip.name}</p> : null}
@@ -224,13 +225,7 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
           <Feedback>Los transportes solo están disponibles para integrantes del viaje.</Feedback> : null}
         {!loading && !loadError && trip?.kind === "member" ? (
           <>
-            <p className="journey-intro">Organizá los destinos en el orden del viaje. Configurá la ida y la vuelta de cada uno; las fechas del viaje se derivan de estos transportes.</p>
-            {costs ? <TransportCostSummary totals={costs.transportCostTotals} transports={costs.transports}
-              destinations={costs.destinations} headingLevel={2} /> : null}
-            {costsFailed && costs ? <p data-transport-costs-stale role="status">Los totales pueden estar desactualizados.{" "}
-              <Button onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
-            {costsFailed && !costs ? <p data-transport-costs-unavailable>{costsFailed}{" "}
-              <Button onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
+            <p className="journey-intro">Cargá cómo llegan y cómo se van de cada destino. Las fechas del viaje salen de ahí.</p>
             <div className="journey-destinations">
               {destinations.map((destination) => {
                 const saved = transports[destination.id] ?? [];
@@ -238,19 +233,19 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
                   <div className="journey-destination-heading"><span className="journey-order">Destino {destination.order}</span>
                     <h2 id={`destination-${destination.id}`}>{destination.name}</h2></div>
                   {destinations.length > 1 && destination.hasRecords === false && saved.length === 0 ? <div className="journey-delete-destination">
-                    <Button error aria-label={`Eliminar destino ${destination.name}`} aria-describedby={`delete-help-${destination.id}`}
+                    <Button variant="secondary" error aria-label={`Eliminar destino ${destination.name}`} aria-describedby={`delete-help-${destination.id}`}
                       disabled={savingTransport || adding || deleting}
                       onClick={() => { setDeleteTarget(destination); setDeleteError(undefined); }}>Eliminar destino</Button>
                     <p id={`delete-help-${destination.id}`}>Solo se puede eliminar si no tiene registros asociados.</p>
                   </div> : null}
                   <div className="journey-directions">
-                    {(["outbound", "return"] as const).map((direction) => <section className="journey-direction" key={direction}>
-                      <h3>{direction === "outbound" ? "Llegada al destino" : "Salida del destino"}</h3>
-                      <TransportForm tripId={tripId!} destinationId={destination.id} direction={direction}
-                        existing={saved.find((item) => item.direction === direction)}
-                        saveCoordinator={saveCoordinator}
-                        journey={journey} onSaved={onSaved} />
-                    </section>)}
+                    {/* En un viaje sin transportes se abre la primera llegada: es por donde se empieza. */}
+                    {(["outbound", "return"] as const).map((direction) => <TransportSection key={direction}
+                      defaultOpen={direction === "outbound" && destination.order === 1 && Object.values(transports).every((list) => list.length === 0)}
+                      tripId={tripId!} destinationId={destination.id} direction={direction}
+                      existing={saved.find((item) => item.direction === direction)}
+                      saveCoordinator={saveCoordinator}
+                      journey={journey} onSaved={onSaved} />)}
                   </div>
                 </section>;
               })}
@@ -262,9 +257,15 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
                   error={destinationError} loading={adding || deleting} onChange={(event) => {
                     setDestinationName(event.target.value); setDestinationError("");
                   }} />
-                <Button type="submit" loading={adding} disabled={deleting}>Agregar destino</Button>
+                <Button variant="secondary" type="submit" loading={adding} disabled={deleting}>Agregar destino</Button>
               </form>
             </section>
+            {costs ? <TransportCostSummary totals={costs.transportCostTotals} transports={costs.transports}
+              destinations={costs.destinations} headingLevel={2} /> : null}
+            {costsFailed && costs ? <p data-transport-costs-stale role="status">Los totales pueden estar desactualizados.{" "}
+              <Button variant="secondary" onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
+            {costsFailed && !costs ? <p data-transport-costs-unavailable>{costsFailed}{" "}
+              <Button variant="secondary" onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
           </>
         ) : null}
         <Modal isOpen={deleteTarget !== undefined} title="Eliminar destino" loading={deleting} error={deleteError}
@@ -272,7 +273,7 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
           <p>¿Querés eliminar {deleteTarget?.name} del viaje? Esta acción no se puede deshacer.</p>
           <p>Si tiene registros asociados, no se eliminará.</p>
           <div className="trip-members-actions">
-            <Button onClick={() => setDeleteTarget(undefined)}>Cancelar</Button>
+            <Button variant="secondary" onClick={() => setDeleteTarget(undefined)}>Cancelar</Button>
             <Button error loading={deleting} loadingLabel="Eliminando…" onClick={() => void confirmDelete()}>Confirmar eliminación</Button>
           </div>
         </Modal>

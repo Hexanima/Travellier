@@ -40,7 +40,7 @@ export type PostComposerProps = { posts: Pick<TripPostApi, "create" | "update" |
   newId?: () => string };
 /** A conflict answer waits here for an explicit decision: the same entry is resent with the confirmation, or dropped on cancel. */
 type PendingConfirmation = { input: PostInput; confirmation: ParticipationConfirmation; stale: boolean };
-type Loaded = { kind: "loading" } | { kind: "ready"; post?: PostResponse; expense?: SavedExpenseView } | { kind: "error"; error: TripFailure };
+type Loaded = { kind: "loading" } | { kind: "ready"; post?: PostResponse; expense?: SavedExpenseView; linkLabel?: string } | { kind: "error"; error: TripFailure };
 /** The stored expense (and the dates it is attributed to) as read from the itinerary, which is where a post carries it. */
 type ExpenseLoad = { kind: "loading" } | { kind: "error"; error?: TripFailure } | { kind: "ready"; saved?: SavedExpense; attribution?: { source: "activity" | "publication"; occurredAt: string; publishedAt: string } };
 const removedExpenseText = "Gasto: se quitará al guardar. Dejará de figurar en el registro y en el balance.";
@@ -182,7 +182,9 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
       setLoaded({ kind: "loading" });
       try {
         const result = await posts.get(tripId, postId);
-        if (!cancelled) setLoaded(result.ok ? { kind: "ready", post: result.value.post, ...(result.value.expense ? { expense: result.value.expense } : {}) } : { kind: "error", error: result.error });
+        // The saved link is shown by its name: the previous memory or, without one, the activity.
+        const linkLabel = !result.ok ? undefined : result.value.post.parentPostId ? result.value.parent?.description?.trim() : result.value.rootActivityTitle;
+        if (!cancelled) setLoaded(result.ok ? { kind: "ready", post: result.value.post, ...(linkLabel ? { linkLabel } : {}), ...(result.value.expense ? { expense: result.value.expense } : {}) } : { kind: "error", error: result.error });
       } catch {
         if (!cancelled) setLoaded({ kind: "error", error: { kind: "network" } });
       }
@@ -221,7 +223,9 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
   const savedExpense = expenseLoad.kind === "ready" ? expenseLoad.saved : undefined;
   // The stored payments and shares come from the post detail (the itinerary does not carry them).
   const storedView = loaded.kind === "ready" ? loaded.expense : undefined;
-  const saved: PostDraft = existing ? draftFromPost(existing) : emptyDraft();
+  const stored: PostDraft = existing ? draftFromPost(existing) : emptyDraft();
+  const saved: PostDraft = stored.extras.link && loaded.kind === "ready" && loaded.linkLabel
+    ? { ...stored, extras: { ...stored.extras, link: { ...stored.extras.link, label: loaded.linkLabel } } } : stored;
   // A transport preloaded from its detail (creation only) is part of the base (it is not a change); a continuation memory keeps no transport.
   const preloaded = postId ? null : transportParam(location.search);
   // A continuation opened from a detail preloads its parent (creation only); the parent wins over a transport and is not a change either.
@@ -560,7 +564,7 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
     <div className="trips-panel">
       <header className="itinerary-header">
         <h1>{contentLocked ? "Editar gasto del recuerdo" : postId ? "Editar recuerdo" : "Nuevo recuerdo"}</h1>
-        <p>Contá lo que viviste. La fecha de publicación la asigna la app.</p>
+        <p>Contá lo que viviste. Con un texto, una foto o una ubicación alcanza.</p>
       </header>
       {loaded.kind === "loading" ? <LoadingState label="Cargando recuerdo…" /> : null}
       {blocked && unavailable(blocked.kind) ? <div className="trips-state">
@@ -617,17 +621,18 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
         <section className="post-link-section" aria-label="Vínculo">
           {draft.extras.transportId ? <div className="post-link-transport">
             <p>Vinculado a un transporte</p>
-            <Button disabled={saving} onClick={removeTransport}>Quitar transporte</Button>
+            <Button variant="secondary" disabled={saving} onClick={removeTransport}>Quitar transporte</Button>
           </div> : null}
+          <h2>Vínculo</h2>
           <p id="post-link-summary">{newActivity ? `Actividad nueva: ${newActivityLabel(newActivity)}` : linkSummary(draft.extras.link)}</p>
           {newActivity && existing?.activityId ? <p id="post-link-replace" className="itinerary-secondary">Reemplaza el vínculo con la actividad actual</p> : null}
           {newActivity ? <div className="post-link-new-activity">
-            <button name="activity" type="button" className="ui-button" disabled={saving} onClick={openActivity}
+            <button name="activity" type="button" className="ui-button ui-button--secondary" disabled={saving} onClick={openActivity}
               aria-describedby={errors.activity ? "post-activity-error" : undefined}>Editar actividad nueva</button>
-            <Button disabled={saving} onClick={removeActivity}>Quitar actividad nueva</Button>
+            <Button variant="secondary" disabled={saving} onClick={removeActivity}>Quitar actividad nueva</Button>
           </div> : null}
           {errors.activity ? <p className="ui-field__error" id="post-activity-error" role="alert">{errors.activity}</p> : null}
-          <button ref={linkRef} name="link" type="button" className="ui-button" disabled={saving} onClick={openPicker}
+          <button ref={linkRef} name="link" type="button" className="ui-button ui-button--secondary" disabled={saving} onClick={openPicker}
             aria-describedby={[errors.link ? "post-link-summary post-link-error" : "post-link-summary", newActivity && existing?.activityId ? "post-link-replace" : ""].filter(Boolean).join(" ")}>Vincular a</button>
           {errors.link ? <p className="ui-field__error" id="post-link-error" role="alert">{errors.link}</p> : null}
           {notice ? <Feedback>{notice}</Feedback> : null}
@@ -642,18 +647,18 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
             <Feedback variant="error">{networkNotice(expenseLoad.error, "No pudimos cargar el gasto guardado. Revisá tu conexión e intentá nuevamente.")} Podés seguir editando el texto.</Feedback>
             <Button onClick={() => setExpenseAttempt((value) => value + 1)}>Reintentar</Button>
           </div> : null}
-          {removingExpense ? <Button name="keepExpense" disabled={saving} onClick={keepSaved}>Conservar gasto</Button> : <>
+          {removingExpense ? <Button variant="secondary" name="keepExpense" disabled={saving} onClick={keepSaved}>Conservar gasto</Button> : <>
             <button ref={expenseRef} name="expense" type="button" className="ui-button ui-button--secondary" disabled={saving} aria-disabled={expenseLoad.kind !== "ready" || undefined} onClick={openExpense}
               aria-describedby={[errors.expense ? "post-expense-summary post-expense-error" : "post-expense-summary", attribution || attributionStale ? "post-expense-attribution" : ""].filter(Boolean).join(" ")}>
               {draft.extras.expense !== null || savedExpense ? "Editar gasto" : "Agregar gasto"}</button>
-            {draft.extras.expense !== null && !savedExpense ? <Button disabled={saving} onClick={removeExpense}>Quitar gasto</Button> : null}
-            {existing && savedExpense ? <Button name="removeExpense" disabled={saving} onClick={markRemoveSaved}>Quitar gasto</Button> : null}
+            {draft.extras.expense !== null && !savedExpense ? <Button variant="quiet" error disabled={saving} onClick={removeExpense}>Quitar gasto</Button> : null}
+            {existing && savedExpense ? <Button variant="quiet" error name="removeExpense" disabled={saving} onClick={markRemoveSaved}>Quitar gasto</Button> : null}
             <button ref={splitRef} name="split" type="button" className="ui-button ui-button--secondary" disabled={saving} aria-disabled={expenseLoad.kind !== "ready" || undefined}
               aria-describedby={splitTouched ? "post-split-summary" : undefined} onClick={() => openSplit()}>Pagos y reparto</button>
             {splitTouched ? <p id="post-split-summary" className="itinerary-secondary">Pagos y reparto con cambios sin guardar</p> : null}
           </>}
           {errors.expense ? <p className="ui-field__error" id="post-expense-error" role="alert">{errors.expense}</p> : null}
-          {splitErrors ? <Button disabled={saving} onClick={() => openSplit(splitErrors)}>Ajustar pagos y reparto</Button> : null}
+          {splitErrors ? <Button variant="secondary" disabled={saving} onClick={() => openSplit(splitErrors)}>Ajustar pagos y reparto</Button> : null}
         </section>
         {message ? <Feedback>{message}</Feedback> : null}
         {authorOnly ? <Feedback variant="error" role="alert">{authorOnlyMessage}</Feedback> : null}
@@ -663,15 +668,17 @@ function Composer({ tripId, postId, posts, itinerary, photos, members, timeZone,
         <Button type="submit" loading={saving} loadingLabel={existing ? "Guardando…" : "Publicando…"}>
           {existing ? "Guardar cambios" : "Publicar recuerdo"}
         </Button>
-        <Button disabled={saving} onClick={cancel}>Cancelar</Button>
+        <Button variant="secondary" disabled={saving} onClick={cancel}>Cancelar</Button>
       </form> : null}
       {pending ? createPortal(<div className="participation-conflict-layer"><ParticipationConflictModal conflicts={pending.confirmation.confirmedConflicts}
         activities={loadedItinerary?.activities ?? []} timeZone={timeZone} stale={pending.stale} saving={saving}
         onCancel={() => setPending(undefined)} onConfirm={() => { if (!savingRef.current) void send(pending.input, pending.confirmation); }} /></div>, document.body) : null}
       <Modal isOpen={confirmingDiscard} closeOnEscape title="Descartar cambios" onClose={() => setConfirmingDiscard(false)}>
         <p>Si salís ahora, vas a perder los cambios de este recuerdo.</p>
-        <button ref={keepRef} className="ui-button" type="button" onClick={() => setConfirmingDiscard(false)}>Seguir editando</button>
-        <Button onClick={() => { setConfirmingDiscard(false); leave(); }}>Descartar</Button>
+        <div className="form-actions">
+          <button ref={keepRef} className="ui-button" type="button" onClick={() => setConfirmingDiscard(false)}>Seguir editando</button>
+          <Button variant="secondary" error onClick={() => { setConfirmingDiscard(false); leave(); }}>Descartar</Button>
+        </div>
       </Modal>
     </div>
   </main>;

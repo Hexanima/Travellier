@@ -268,7 +268,7 @@ describe("itinerary screen expenses outside the itinerary in both modes", () => 
     expect(item.textContent).toContain("ARS 25,50");
     expect(item.textContent).toMatch(/Publicado .*2026/);
     expect(item.classList.contains("itinerary-outside-expenses__item")).toBe(true);
-    expect(dayExpenses(container).textContent).toContain(mode === "balance" ? "Modo balance" : "Modo registro");
+    expect(dayExpenses(container).textContent).not.toContain("Modo");
   });
   it("wraps the expense date and the publication date of a moved expense in their own spans and keeps the line text", async () => {
     const value = fixture();

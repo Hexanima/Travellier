@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState } from "../components/index.js";
+import { Button, Feedback, List, ListItem, LoadingState, Icon } from "../components/index.js";
 import { inheritNoBack } from "./post-origin.js";
 import type { PublicTripDetail, TripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
 
@@ -31,7 +31,7 @@ export function TripExploreScreen({ trips }: { trips: Pick<TripManagementApi, "l
   return (
     <main className="app-shell trips-shell">
       <section className="trips-panel trips-panel--catalog" aria-labelledby="trip-explore-title">
-        <Link className="trips-back" to="/trips">Volver a mis viajes</Link>
+        <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>
         <header className="trips-header">
           <div>
             <h1 id="trip-explore-title">Explorar viajes públicos</h1>
@@ -138,7 +138,7 @@ export function PublicTripConfirmationScreen({ trips }: { trips: Pick<TripManage
   return (
     <main className="app-shell trips-shell">
       <section className="trip-form-panel" aria-labelledby="trip-confirm-title">
-        <Link className="trips-back" to="/trips/explore">Volver a explorar</Link>
+        <Link className="trips-back" to="/trips/explore"><Icon name="back" />Volver a explorar</Link>
         <h1 id="trip-confirm-title">Confirmar unión</h1>
         {loading ? <LoadingState label="Cargando viaje…" /> : null}
         {!loading && loadError ? (

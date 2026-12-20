@@ -86,32 +86,33 @@ describe("cabecera y pestañas del Trip", () => {
     expect(read("index.css")).toContain('@import "./components/components.css"');
     expect(readFileSync(new URL("main.tsx", srcDir), "utf8")).toContain("./index.css");
   });
-  it("tablist con separación de 8px y scroll horizontal; h1 18/26/700 y 16px bajo 360px", () => {
+  it("tablist con separación de 8px y scroll horizontal; h1 24/32/700 y 20px bajo 360px", () => {
     const list = ruleBody(itinerary, ".trip-shell .ui-tablist");
     expect(list).toContain("gap: 8px");
     expect(list).toContain("overflow-x: auto");
     const h1 = ruleBody(itinerary.split("@media (max-width: 359px)")[0] ?? "", ".trip-shell-header h1");
-    expect(h1).toContain("font-size: 1.125rem");
-    expect(h1).toContain("line-height: 1.625rem");
+    expect(h1).toContain("font-size: 1.5rem");
+    expect(h1).toContain("line-height: 2rem");
     expect(h1).toContain("font-weight: 700");
-    expect(itinerary).toMatch(/@media \(max-width: 359px\) \{[^@]*\.trip-shell-header h1 \{[^}]*font-size: 1rem/);
+    expect(itinerary).toMatch(/@media \(max-width: 359px\) \{[^@]*\.trip-shell-header h1 \{[^}]*font-size: 1\.25rem/);
   });
   it("el nombre del viaje conserva una línea propia y las acciones una fila alineada al final (T153)", () => {
     const header = ruleBody(itinerary, ".trip-shell-header");
     // Una sola columna: el nombre nunca comparte ancho con las acciones, ni con nombre corto, largo o de una palabra interminable.
     expect(header).toContain("display: grid");
     expect(header).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(header).toContain("gap: 8px");
+    expect(header).toContain("gap: 4px");
     expect(header).toContain("margin-bottom: 12px");
     const h1 = ruleBody(itinerary.split("@media (max-width: 359px)")[0] ?? "", ".trip-shell-header h1");
     // El quiebre de palabras llega de la regla base de index.css para h1: acá basta con que el título pueda encogerse.
     expect(h1).toContain("min-width: 0");
     const actions = ruleBody(itinerary, ".trip-shell-actions");
     expect(actions).toContain("display: flex");
-    expect(actions).toContain("flex-wrap: wrap");
+    // «Volver» y dos íconos de 44px entran a 320px: la fila no necesita envolverse.
+    expect(actions).not.toContain("flex-wrap");
     expect(actions).toContain("justify-content: flex-end");
     expect(actions).toContain("align-items: center");
-    expect(actions).toContain("gap: 8px");
+    expect(actions).toContain("gap: 4px");
   });
   it("«Actualizar» es una acción sin relleno de 44px en la fila de acciones, no un primario (T153)", () => {
     const action = ruleBody(itinerary, ".trip-shell-refresh.ui-button");

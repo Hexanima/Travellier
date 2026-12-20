@@ -412,7 +412,7 @@ describe("App authentication", () => {
 
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/trips"]}>
+        <MemoryRouter initialEntries={["/profile"]}>
           <App auth={{}} sessionStorage={sessionStorage} />
         </MemoryRouter>,
       );
@@ -450,7 +450,7 @@ describe("App authentication", () => {
 
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/trips"]}>
+        <MemoryRouter initialEntries={["/profile"]}>
           <App auth={{ refresh }} sessionStorage={sessionStorage} />
         </MemoryRouter>,
       );
@@ -512,7 +512,7 @@ describe("App authentication", () => {
 
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/trips"]}>
+        <MemoryRouter initialEntries={["/profile"]}>
           <App auth={{ refresh }} sessionStorage={sessionStorage} />
         </MemoryRouter>,
       );
@@ -568,7 +568,7 @@ describe("App authentication", () => {
     });
 
     it("no aparece al cerrar sesión manualmente", async () => {
-      const container = await mount("/trips", stored());
+      const container = await mount("/profile", stored());
 
       await act(async () => {
         logoutButton(container)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -609,6 +609,7 @@ describe("App authentication", () => {
       });
       expect(container.textContent).toContain("Mis viajes");
 
+      await act(async () => container.querySelector<HTMLElement>('.bottom-nav a[href="/profile"]')?.click());
       await act(async () => {
         logoutButton(container)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });

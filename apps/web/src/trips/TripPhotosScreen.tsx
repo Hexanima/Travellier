@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Icon } from "../components/index.js";
 import { PhotoBrowser } from "./PhotoBrowser.js";
 import { loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import type { TripMembersApi } from "./trip-members-api.js";
@@ -8,6 +9,7 @@ import { useRestorePosition } from "./use-restore-position.js";
 import { useInTripShell } from "./trip-state.js";
 import { useTripRefreshLoader } from "./trip-refresh.js";
 import { Heading } from "./Heading.js";
+import { NewMemoryLink } from "./NewMemoryLink.js";
 import "./itinerary.css";
 
 export type TripPhotosScreenProps = { members: Pick<TripMembersApi, "list">; timeZone?: string };
@@ -39,19 +41,15 @@ function PhotosContent({ tripId, members, timeZone }: { tripId: string; members:
   </section>;
   const body = <div className="memory-feed">
       <header className="itinerary-header">
-        {inShell ? <h2 ref={heading} tabIndex={-1}>Fotos</h2> : <h1 ref={heading} tabIndex={-1}>Fotos</h1>}
-        <p>Las fotos del viaje, de la más reciente a la más antigua. Horarios en tu zona local.</p>
-        <Link className="memory-fab" to={create}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
-          <span className="memory-fab__label">Nuevo recuerdo</span>
-        </Link>
+        {inShell ? <h2 className="ui-visually-hidden" ref={heading} tabIndex={-1}>Fotos</h2> : <h1 ref={heading} tabIndex={-1}>Fotos</h1>}
       </header>
+      <NewMemoryLink to={create} />
       <PhotoBrowser gallery={gallery} people={people} timeZone={timeZone} tripId={tripId} label="Fotos del viaje" originLabel="fotos" empty={empty} focusTarget={() => heading.current} />
   </div>;
   if (inShell) return body;
   return <main className="app-shell trips-shell itinerary-shell">
     <div className="trips-panel">
-      <Link className="trips-back" to={`/trips/${tripId}/memories`}>Volver a recuerdos</Link>
+      <Link className="trips-back" to={`/trips/${tripId}/memories`}><Icon name="back" />Volver a recuerdos</Link>
       {body}
     </div>
   </main>;

@@ -33,7 +33,7 @@ async function mount(options: { get?: ReturnType<typeof vi.fn>; list?: ReturnTyp
   return { container, get, list };
 }
 const refresh = () => act(async () => { document.querySelector<HTMLElement>("[data-refresh]")!.click(); });
-const names = () => Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.firstElementChild?.textContent);
+const names = () => Array.from(document.querySelectorAll(".trip-member-item")).map((item) => item.querySelector(".trip-member-name")?.textContent);
 const button = (label: string) => Array.from(document.querySelectorAll("button")).find((item) => item.textContent === label);
 
 describe("members: silent refresh", () => {

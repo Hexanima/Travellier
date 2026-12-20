@@ -448,6 +448,7 @@ describe("App Trip routes", () => {
       const container = await render("/trips", true, { list });
       await act(async () => tabButton(container, "Finalizados")?.click());
       expect(getRememberedFilter()).toBe("finished");
+      await act(async () => container.querySelector<HTMLElement>('.bottom-nav a[href="/profile"]')?.click());
       await act(async () => [...container.querySelectorAll("button")].find((button) => button.textContent === "Cerrar sesión")?.click());
       expect(getRememberedFilter()).toBe("active");
     });

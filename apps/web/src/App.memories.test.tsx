@@ -62,12 +62,13 @@ describe("App memories integration", () => {
     expect(container.textContent).toContain("Recuerdo publicado.");
     expect(container.textContent).toContain("Atardecer");
   });
-  it("lists the memories and opens the edit route from the list", async () => {
+  it("lists the memories, opens one and edits it from its detail", async () => {
     const list = vi.fn().mockResolvedValue({ ok: true, value: [saved()] });
     const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved(), parent: null, children: [], rootActivityId: null } });
     const container = await render(`/trips/${tripId}/memories`, { auth, sessionStorage: storage(true), posts: { list, get } });
+    await click(container.querySelector(`li[data-memory="${postId}"] a`));
     await click(container.querySelector(`a[href="/trips/${tripId}/memories/${postId}/edit"]`));
-    expect(get).toHaveBeenCalledExactlyOnceWith(tripId, postId);
+    expect(get).toHaveBeenLastCalledWith(tripId, postId);
     expect(container.querySelector('[name="description"]')).not.toBeNull();
   });
   it("edits keeping the server publication date unchanged after the PATCH", async () => {
@@ -189,7 +190,7 @@ describe("App memories link routes", () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved(), parent: null, children: [], rootActivityId: null } });
     const container = await render(`/trips/${tripId}/memories/${postId}/edit`, { auth, sessionStorage: storage(true), itinerary: itinerary(), posts: { list, get } });
     await click(buttonOf(container, "Vincular a"));
-    await click(radioOf(container, "Post"));
+    await click(radioOf(container, "Otro recuerdo"));
     expect(list).toHaveBeenCalledExactlyOnceWith(tripId);
     expect(radioOf(container, "Otro")).not.toBeNull(); expect(radioOf(container, "Atardecer")).toBeNull();
   });
@@ -339,8 +340,8 @@ describe("App memories detail route", () => {
     const container = await render(`/trips/${tripId}/memories`, { auth, sessionStorage: storage(true), posts: { list, get } });
     await click(container.querySelector(`li[data-memory="${postId}"] a`));
     expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
-    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${parentId}"]`)?.textContent).toBe("Antes");
-    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${childId}"]`)?.textContent).toBe("Después");
+    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${parentId}"]`)?.textContent).toContain("Antes");
+    expect(container.querySelector(`a[href="/trips/${tripId}/memories/${childId}"]`)?.textContent).toContain("Después");
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Recuerdos");
   });
@@ -371,7 +372,6 @@ describe("App memories detail route", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
     expect(container.textContent).toContain("Atardecer");
     expect(container.textContent).not.toContain("Nuevo recuerdo");
-    expect(Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver al diario")?.getAttribute("href")).toBe(`/trips/${tripId}/memories`);
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Recuerdos");
     expect(container.querySelector(`li[data-memory="${postId}"]`)).not.toBeNull();
@@ -400,7 +400,6 @@ describe("App memories detail route", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Nuevo recuerdo");
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cancelar") ?? null);
     expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
-    expect(Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver al itinerario")?.getAttribute("href")).toBe(`/trips/${tripId}/itinerary`);
     expect(container.textContent).not.toContain("Volver al diario");
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Itinerario");
@@ -415,7 +414,7 @@ describe("App memories detail route", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Nuevo recuerdo");
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cancelar") ?? null);
     expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
-    await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
+    await click(Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver al diario") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Recuerdos");
     expect(container.querySelector("#post-link-summary")).toBeNull();
   });
@@ -423,7 +422,7 @@ describe("App memories detail route", () => {
     const list = vi.fn().mockResolvedValue({ ok: true, value: [saved()] });
     const get = vi.fn().mockResolvedValue({ ok: true, value: detail() });
     const container = await render(`/trips/${tripId}/memories/${postId}`, { auth, sessionStorage: storage(true), posts: { list, get } });
-    await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
+    await click(Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver al diario") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Recuerdos");
   });
   const openEditFromDetail = async () => {
@@ -439,7 +438,6 @@ describe("App memories detail route", () => {
     const container = await openEditFromDetail();
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cancelar") ?? null);
     expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
-    expect(Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver al diario")?.getAttribute("href")).toBe(`/trips/${tripId}/memories`);
     await click(Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver") ?? null);
     expect(container.querySelector("main h2")?.textContent).toBe("Recuerdos");
   });
@@ -473,14 +471,15 @@ describe("App memories authorship (T125)", () => {
   const members = () => ({ list: vi.fn().mockResolvedValue({ ok: true, value: { currentUserId: viewer, members: [
     { id: itineraryId(60), userId: itineraryId(20), name: "Ana", role: "admin", joinedAt: "2026-01-01T00:00:00.000Z" },
     { id: itineraryId(61), userId: viewer, name: "Beto", role: "participant", joinedAt: "2026-01-01T00:00:00.000Z" }] } }) });
-  it("a member who is not the author goes from the list to «Editar gasto», saves only the expense and returns to the list", async () => {
+  it("a member who is not the author goes from the detail to «Agregar gasto», saves only the expense and returns to it", async () => {
     const update = vi.fn().mockResolvedValue({ ok: true, value: saved() });
     const list = vi.fn().mockResolvedValue({ ok: true, value: [saved()] });
     const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved(), parent: null, children: [], rootActivityId: null } });
     const itinerary = { get: vi.fn().mockResolvedValue({ ok: true, value: itineraryFixture() }) };
     const container = await render(`/trips/${tripId}/memories`, { auth, sessionStorage: storage(true), members: members(), itinerary, posts: { list, get, update } });
+    await click(container.querySelector(`li[data-memory="${postId}"] a`));
     const links = Array.from(container.querySelectorAll(`a[href="/trips/${tripId}/memories/${postId}/edit"]`));
-    expect(links.map((item) => item.textContent)).toEqual(["Editar gasto"]);
+    expect(links.map((item) => item.textContent)).toEqual(["Agregar gasto"]);
     await click(links[0]!);
     expect(container.querySelector("h1")?.textContent).toBe("Editar gasto del recuerdo");
     expect(container.querySelector('[name="description"]')).toBeNull();

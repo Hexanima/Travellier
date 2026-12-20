@@ -156,7 +156,7 @@ export function MemoryPhotoCarousel({ tripId, postId, list, now = Date.now }: Me
     : networkNotice(error, loadFailure);
   const name = (position: number) => `Foto ${position + 1} de ${items.length}`;
   return <section className="activity-detail memory-photos" aria-labelledby="memory-photos-title">
-    <h2 id="memory-photos-title">Fotos</h2>
+    <h3 id="memory-photos-title" className="ui-visually-hidden">Fotos</h3>
     {errorText ? <div className="trips-state">
       <Feedback variant="error">{errorText}</Feedback>
       {unavailable ? null

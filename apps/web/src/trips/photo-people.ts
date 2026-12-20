@@ -20,6 +20,9 @@ export const loadPeople = async (members: Pick<TripMembersApi, "list">, tripId: 
   } catch { return unknownPeople; }
 };
 
+/** The real name behind an id (also the own one), to draw initials; empty when it is not known. */
+export const personName = (people: PhotoPeople, userId: string): string => people.names.get(userId) ?? "";
+
 /** `uploaderId` is who uploaded the photo. Absence from the current members is the inference for «Ex integrante» (members.list lists current members only). */
 export const authorLabel = (people: PhotoPeople, uploaderId: string): string => {
   if (!people.loaded) return "Integrante";

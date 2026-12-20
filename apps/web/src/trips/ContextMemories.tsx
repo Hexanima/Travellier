@@ -105,7 +105,7 @@ export function ContextMemories({ tripId, filter, memories, members, timeZone, t
 
   const photosEmpty = <section className="trips-empty"><p>{texts.emptyPhotos}</p></section>;
   return <section className="activity-memories" aria-label={texts.section}>
-    <Link className="activity-share" to={sharePath} state={{ origin: buildOrigin(location, originLabel), ...shareState }}>Compartir un recuerdo</Link>
+    <Link className="ui-button ui-button--secondary activity-share" to={sharePath} state={{ origin: buildOrigin(location, originLabel), ...shareState }}>Compartir un recuerdo</Link>
     <div role="tablist" aria-label={texts.section}>
       {tabs.map((item) => <button key={item.id} id={`${idPrefix}-tab-${item.id}`} type="button" role="tab" className="activity-memories__tab" aria-selected={tab === item.id}
         aria-controls={`${idPrefix}-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} onClick={() => select(item.id)} onKeyDown={onTabKey}>{item.label}</button>)}
@@ -120,7 +120,7 @@ export function ContextMemories({ tripId, filter, memories, members, timeZone, t
               <PostLink tripId={tripId} postId={item.id} anchor={memoryAnchor(item.id)} label={originLabel}>
                 {thumbnail && !gallery.failed.has(thumbnail.id) ? <img src={thumbnail.url} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => gallery.imageError(thumbnail.id)} /> : null}
                 {thumbnail && gallery.failed.has(thumbnail.id) ? <span className="activity-memories__failed">Miniatura no disponible</span> : null}
-                {item.description?.trim() ? item.description : "Recuerdo sin texto."}
+                <span className="activity-memories__text">{item.description?.trim() ? item.description : "Recuerdo sin texto."}</span>
               </PostLink>
               <p className="itinerary-secondary">Publicado <time dateTime={item.createdAt}>{moment.format(new Date(item.createdAt))}</time></p>
               {item.context.parentPostId !== null ? <p className="itinerary-secondary">Continuación de otro recuerdo</p> : null}

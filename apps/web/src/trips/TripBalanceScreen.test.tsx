@@ -144,10 +144,10 @@ describe("TripBalanceScreen: balance mode", () => {
     const { container } = await render();
     const ars = section(container, "Pesos (ARS)"), usd = section(container, "Dólares (USD)");
     const rows = Array.from(ars.querySelectorAll("li")).map((item) => item.textContent);
-    expect(rows[0]).toContain("Vos"); expect(rows[0]).toContain("Tiene a favor ARS 20,00");
+    expect(rows[0]).toContain("Vos"); expect(rows[0]).toContain("Tenés a favor ARS 20,00");
     expect(rows[1]).toContain("Beto"); expect(rows[1]).toContain("Debe ARS 10,00");
     expect(rows[2]).toContain("Ex integrante 1"); expect(rows[2]).toContain("Debe ARS 10,00");
-    expect(usd.textContent).toContain("Vos"); expect(usd.textContent).toContain("Debe USD 5,00");
+    expect(usd.textContent).toContain("Vos"); expect(usd.textContent).toContain("Debés USD 5,00");
     expect(usd.textContent).toContain("Beto"); expect(usd.textContent).toContain("Tiene a favor USD 5,00");
   });
   it("a member named «Vos» is not the viewer: no voseo for them and the label is told apart", async () => {
@@ -161,8 +161,8 @@ describe("TripBalanceScreen: balance mode", () => {
   });
   it("shows what each person paid and was owed besides the net", async () => {
     const { container } = await render();
-    expect(section(container, "Pesos (ARS)").textContent).toContain("Pagó ARS 30,00");
-    expect(section(container, "Pesos (ARS)").textContent).toContain("Le correspondía ARS 10,00");
+    expect(section(container, "Pesos (ARS)").textContent).toContain("Pagaste ARS 30,00");
+    expect(section(container, "Pesos (ARS)").textContent).toContain("Te correspondía ARS 10,00");
   });
   it("says «Sin saldo pendiente» for a zero net", async () => {
     const even = { currency: "EUR" as const, expenseCount: 1, balances: [entry(me, 100, 100), entry(beto, 100, 100)], settlements: [] };
@@ -460,7 +460,7 @@ describe("TripBalanceScreen: presentation hooks", () => {
     expect(nets("Pesos (ARS)")).toEqual(["credit", "debit", "debit"]);
     expect(nets("Euros (EUR)")).toEqual(["even", "even"]);
     const first = section(container, "Pesos (ARS)").querySelector<HTMLElement>("[data-net]")!;
-    expect(first.textContent).toBe("Vos: Tiene a favor ARS 20,00Pagó ARS 30,00 · Le correspondía ARS 10,00");
+    expect(first.textContent).toBe("Vos: Tenés a favor ARS 20,00Pagaste ARS 30,00 · Te correspondía ARS 10,00");
     expect(section(container, "Euros (EUR)").textContent).toContain("Sin saldo pendiente");
   });
   it("keeps the settlements, the pending expenses and the fixed notice free of paid/collected language", async () => {

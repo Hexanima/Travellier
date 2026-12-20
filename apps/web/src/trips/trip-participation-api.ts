@@ -10,7 +10,11 @@ export type ParticipationResponse = {
   id: string; tripId: string; activityId: string; userId: string;
   status: ActivityParticipationStatus; updatedAt: string; decisionRequired?: DecisionRequired | null;
 };
+/** Who goes to each activity (only «Voy»); an activity nobody confirmed is not listed. */
+export type ActivityAttendance = { activityId: string; userIds: string[] };
 export type TripParticipationApi = {
+  /** Optional: without it the screens simply do not show who goes. */
+  attendance?: (tripId: string) => Promise<TripResult<ActivityAttendance[]>>;
   get: (tripId: string, activityId: string) => Promise<TripResult<ParticipationResponse | null>>;
   set: (tripId: string, activityId: string, status: PersonalParticipationStatus, confirmation?: ParticipationConfirmation) => Promise<TripResult<ParticipationResponse>>;
 };
@@ -40,7 +44,15 @@ const failure = (error: ApiClientError): TripResult<never> => {
 };
 const invalid: TripResult<never> = { ok: false, error: { kind: "server" } };
 
+const validAttendance = (value: unknown): value is ActivityAttendance => record(value) && id(value.activityId) && Array.isArray(value.userIds) && value.userIds.every(id);
+
 export const createTripParticipationApi = (client: Pick<HttpClient, "get" | "put">): TripParticipationApi => ({
+  attendance: async (tripId) => {
+    const result = await client.get<unknown>(`/trips/${encodeURIComponent(tripId)}/attendance`);
+    if (!result.ok) return failure(result.error);
+    return record(result.value) && Array.isArray(result.value.attendance) && result.value.attendance.every(validAttendance)
+      ? { ok: true, value: result.value.attendance } : invalid;
+  },
   get: async (tripId, activityId) => {
     const result = await client.get<unknown>(path(tripId, activityId));
     if (!result.ok) return failure(result.error);

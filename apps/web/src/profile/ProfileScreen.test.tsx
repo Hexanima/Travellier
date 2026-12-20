@@ -18,12 +18,12 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-const render = async (auth: ComponentProps<typeof ProfileScreen>["auth"]) => {
+const render = async (auth: ComponentProps<typeof ProfileScreen>["auth"], onLocalLogout?: () => Promise<void>) => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   roots.push(root);
-  await act(async () => root.render(<MemoryRouter><ProfileScreen auth={auth} /></MemoryRouter>));
+  await act(async () => root.render(<MemoryRouter><ProfileScreen auth={auth} {...(onLocalLogout ? { onLocalLogout } : {})} /></MemoryRouter>));
   return container;
 };
 
@@ -246,10 +246,10 @@ describe("ProfileScreen", () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
-  it("conserva «Volver a viajes» y no incluye copy de estudio ni funciones futuras", async () => {
+  it("no repite la salida a los viajes (la da la barra principal) ni incluye copy de estudio ni funciones futuras", async () => {
     const container = await render({ getProfile: vi.fn().mockResolvedValue({ ok: true, value: profile }) });
 
-    expect(container.querySelector('a[href="/trips"]')?.textContent).toBe("Volver a viajes");
+    expect(container.querySelector('a[href="/trips"]')).toBeNull();
     expect(container.textContent).not.toMatch(/estudio|próximamente|futur/i);
   });
 
@@ -258,5 +258,45 @@ describe("ProfileScreen", () => {
     expect(initials("Nico")).toBe("N");
     expect(initials(null)).toBe("");
     expect(initials("  ")).toBe("");
+  });
+});
+
+describe("ProfileScreen: logout guard", () => {
+  const api = () => ({ getProfile: vi.fn().mockResolvedValue({ ok: true, value: profile }) });
+  const logoutButton = (container: HTMLElement) => Array.from(container.querySelectorAll("button")).find((item) => /^Cerrar sesión|^Cerrando sesión/.test(item.textContent ?? ""))!;
+  const tap = async (element: Element) => { await act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); }); };
+
+  it("ignores a second tap, shows the closing state without losing focus, and recovers when it finishes", async () => {
+    let finish: () => void = () => undefined;
+    const onLocalLogout = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const container = await render(api(), onLocalLogout);
+    const button = logoutButton(container);
+    button.focus();
+    await tap(button);
+    await tap(logoutButton(container));
+    expect(onLocalLogout).toHaveBeenCalledTimes(1);
+    const closing = logoutButton(container);
+    expect(closing).toBe(button);
+    expect(closing.textContent).toBe("Cerrando sesión…");
+    expect(closing.getAttribute("aria-disabled")).toBe("true");
+    expect(closing.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(closing);
+    await act(async () => { finish(); });
+    expect(logoutButton(container).textContent).toBe("Cerrar sesión");
+    expect(logoutButton(container).hasAttribute("aria-disabled")).toBe(false);
+    await tap(logoutButton(container));
+    expect(onLocalLogout).toHaveBeenCalledTimes(2);
+  });
+  it("recovers when the logout rejects", async () => {
+    const onLocalLogout = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValue(undefined);
+    const container = await render(api(), onLocalLogout);
+    await tap(logoutButton(container));
+    expect(logoutButton(container).textContent).toBe("Cerrar sesión");
+  });
+  it("offers it even when the profile could not be read", async () => {
+    const onLocalLogout = vi.fn().mockResolvedValue(undefined);
+    const container = await render({ getProfile: vi.fn().mockResolvedValue({ ok: false, error: { kind: "server" } }) }, onLocalLogout);
+    await tap(logoutButton(container));
+    expect(onLocalLogout).toHaveBeenCalledTimes(1);
   });
 });

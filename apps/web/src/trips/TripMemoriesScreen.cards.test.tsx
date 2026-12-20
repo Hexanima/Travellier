@@ -73,17 +73,17 @@ describe("tarjetas del diario (T155)", () => {
     expect(fade?.textContent).toBe("");
     expect(fade?.querySelector("a, button")).toBeNull();
   });
-  it("la fila de contadores nombra me gusta, comentarios y cadenas con el plural correcto", async () => {
+  it("la fila de contadores nombra me gusta, comentarios y continuaciones con el plural correcto", async () => {
     const container = await render([card(11, { likeCount: 1, commentCount: 1, descendantCount: 1 }), card(12, { createdAt: "2026-01-02T10:00:00.000Z", likeCount: 0, commentCount: 2, descendantCount: 3 })]);
-    const counters = (n: number) => Array.from(cardOf(container, n).querySelectorAll(".memory-card__counter")).map((item) => item.textContent);
-    expect(counters(11)).toEqual(["1 me gusta", "1 comentario", "1 cadena"]);
-    expect(counters(12)).toEqual(["0 me gusta", "2 comentarios", "3 cadenas"]);
+    const counters = (n: number) => Array.from(cardOf(container, n).querySelectorAll(".memory-card__counter .ui-visually-hidden")).map((item) => item.textContent);
+    expect(counters(11)).toEqual(["1 me gusta", "1 comentario", "1 continuación"]);
+    expect(counters(12)).toEqual(["0 me gusta", "2 comentarios", "3 continuaciones"]);
   });
-  it("la fecha de publicación acompaña a los contadores", async () => {
+  it("la fecha de publicación va con quien lo publicó, arriba", async () => {
     const container = await render([card(11)]);
-    const meta = cardOf(container, 11).querySelector(".memory-card__meta");
-    expect(meta?.textContent).toContain("Publicado");
-    expect(meta?.querySelector(".memory-card__counters")).toBeTruthy();
+    const line = cardOf(container, 11).querySelector(".author-line");
+    expect(line?.querySelector("time")?.getAttribute("datetime")).toBe("2026-01-01T10:00:00.000Z");
+    expect(line?.querySelector(".author-line__name")?.textContent).toBeTruthy();
   });
   it("el enlace es hermano del contenido, no descendiente del parrafo recortado, y lleva su propio nombre accesible", async () => {
     const container = await render([card(11, { description: "Primera linea\nSegunda linea", cover: cover(50), photoCount: 1 })]);
@@ -113,20 +113,12 @@ describe("tarjetas del diario (T155)", () => {
     expect(item.querySelector(".memory-card__cover")).toBeNull();
     expect(item.querySelector(".memory-card__failed")).toBeNull();
   });
-  it("«Editar» queda fuera del enlace de la tarjeta", async () => {
-    const container = await render([card(11)]);
-    const item = cardOf(container, 11);
-    const edit = item.querySelector(`a[href="/trips/${tripId}/memories/${itineraryId(11)}/edit"]`);
-    expect(edit?.textContent).toBe("Editar");
-    expect(item.querySelector("a.memory-card__link a, a.memory-card__link button")).toBeNull();
-    expect(edit!.closest("a.memory-card__link")).toBeNull();
-  });
-  it("«Editar gasto» de un recuerdo ajeno también queda fuera del enlace", async () => {
+  it("la tarjeta tiene un único enlace, al detalle: editar vive en el detalle", async () => {
     const members = vi.fn().mockResolvedValue({ ok: true, value: { currentUserId: itineraryId(21), members: [{ userId: itineraryId(21), name: "Ana", role: "admin" }] } });
-    const container = await render([card(11)], members);
-    const edit = cardOf(container, 11).querySelector(`a[href="/trips/${tripId}/memories/${itineraryId(11)}/edit"]`);
-    expect(edit?.textContent).toBe("Editar gasto");
-    expect(edit!.closest("a.memory-card__link")).toBeNull();
+    for (const container of [await render([card(11)]), await render([card(11)], members)]) {
+      const links = Array.from(cardOf(container, 11).querySelectorAll("a, button"));
+      expect(links.map((item) => item.getAttribute("href"))).toEqual([`/trips/${tripId}/memories/${itineraryId(11)}`]);
+    }
   });
   it("una portada que no carga usa el tratamiento de miniatura no disponible, sin romper la tarjeta", async () => {
     const container = await render([card(11, { cover: cover(50), photoCount: 1 })]);
