@@ -12,27 +12,28 @@ export const lodgingChargesPeople = (basis: LodgingPriceBasis): boolean => basis
 export const lodgingChargesNights = (basis: LodgingPriceBasis): boolean => basis === "per_night" || basis === "per_person_night";
 
 /**
- * A place to stay in a destination; optional and as many as needed. `people` and `nights` are stored with the price (null when the basis does
- * not use them), so what was paid never changes because somebody joins or leaves the Trip. `checkIn`/`checkOut` are calendar dates of the
- * place, without a time zone. `payments` and `shares` follow the rules of the expenses and are never proposed by the server.
+ * The place to stay in a destination: one at most, and optional. Moving to another place is another destination, with its own way to get there.
+ * `people` and `nights` are derived on every read (`resolveLodging`) and never stored: everybody in the Trip stays, for the whole time in the
+ * destination. `timeZone` is the one the person loaded it in: it turns the transports into local days. `payments` and `shares` follow the rules
+ * of the expenses and are never proposed by the server.
  */
 export interface Lodging {
   id: ObjectId; tripId: ObjectId; destinationId: ObjectId;
   name: string;
   price: number | null; currency: Currency | null; priceBasis: LodgingPriceBasis; people: number | null; nights: number | null;
-  mapsUrl: string | null; checkIn: string | null; checkOut: string | null;
+  mapsUrl: string | null; timeZone: string;
   payments: ExpensePayment[]; shares: ExpenseShare[];
   createdAt: Date;
 }
 export type LodgingPricing = Pick<Lodging, "price" | "priceBasis" | "people" | "nights">;
 /** Merge-patch by key: an absent key is untouched. */
-export type LodgingInput = Partial<Omit<Lodging, "id" | "tripId" | "destinationId" | "createdAt">>;
+export type LodgingInput = Partial<Omit<Lodging, "id" | "tripId" | "destinationId" | "createdAt" | "people" | "nights">>;
+export interface LodgingStay { destinationId: string; direction: string; departureAt: Date | string; arrivalAt: Date | string }
+export interface LodgingContext { memberCount: number; transports: readonly LodgingStay[] }
 
 export const MAX_LODGING_NAME_LENGTH = 120;
-export const MAX_LODGING_PEOPLE = 100;
-export const MAX_LODGING_NIGHTS = 365;
 const MAX_MAPS_URL_LENGTH = 2048;
-const FIELDS = ["name", "price", "currency", "priceBasis", "people", "nights", "mapsUrl", "checkIn", "checkOut", "payments", "shares"] as const;
+const FIELDS = ["name", "price", "currency", "priceBasis", "mapsUrl", "timeZone", "payments", "shares"] as const;
 
 /** Exact cents of the whole stay; null without a price or when it cannot be represented. */
 export const lodgingTotalCents = ({ price, priceBasis, people, nights }: LodgingPricing): number | null => {
@@ -43,6 +44,25 @@ export const lodgingTotalCents = ({ price, priceBasis, people, nights }: Lodging
   return total > 0n && total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
 };
 
+const DAY = 86_400_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY);
+const localDay = (instant: Date | string, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(instant));
+  return ["year", "month", "day"].map((type) => parts.find((part) => part.type === type)!.value).join("-");
+};
+
+/**
+ * Fills in who stays and for how long: the current members, and the nights between the arrival to the destination and the departure from it.
+ * The nights are null while one of those transports is missing.
+ */
+export const resolveLodging = <T extends LodgingPricing & { destinationId: string; timeZone?: string }>(lodging: T, { memberCount, transports }: LodgingContext): T => {
+  const inside = transports.filter((item) => item.destinationId === lodging.destinationId), zone = lodging.timeZone ?? "UTC";
+  const arrival = inside.find((item) => item.direction === "outbound")?.arrivalAt, departure = inside.find((item) => item.direction === "return")?.departureAt;
+  return { ...lodging, people: lodgingChargesPeople(lodging.priceBasis) && memberCount > 0 ? memberCount : null,
+    // Arriving and leaving on the same day still takes one.
+    nights: lodgingChargesNights(lodging.priceBasis) && arrival !== undefined && departure !== undefined ? Math.max(1, daysBetween(localDay(arrival, zone), localDay(departure, zone))) : null };
+};
+
 /** The lodging seen as an expense, for the shared rules of payments, shares and balance; undefined when there is nothing to pay. */
 export const lodgingAsExpense = (lodging: Lodging): PostExpense | undefined => {
   const cents = lodgingTotalCents(lodging);
@@ -50,10 +70,9 @@ export const lodgingAsExpense = (lodging: Lodging): PostExpense | undefined => {
     breakdown: null, payments: lodging.payments, shares: lodging.shares, createdAt: lodging.createdAt };
 };
 
-const isCalendarDate = (value: unknown): value is string => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+const isTimeZone = (value: unknown): value is string => {
+  if (typeof value !== "string" || value === "" || value.length > 64) return false;
+  try { new Intl.DateTimeFormat("en-CA", { timeZone: value }); return true; } catch { return false; }
 };
 const issue = (field: string, code: string, message: string): ValidationIssue => ({ field, code, message });
 
@@ -85,20 +104,12 @@ export const parseLodgingInput = (raw: unknown): Result<LodgingInput, Validation
     if (LODGING_PRICE_BASES.includes(record.priceBasis as LodgingPriceBasis)) input.priceBasis = record.priceBasis as LodgingPriceBasis;
     else issues.push(issue("priceBasis", "invalid", "Lodging priceBasis is not supported."));
   }
-  for (const [field, max] of [["people", MAX_LODGING_PEOPLE], ["nights", MAX_LODGING_NIGHTS]] as const) {
-    const value = record[field];
-    if (value === undefined) continue;
-    if (value === null || (Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= max)) input[field] = value as number | null;
-    else issues.push(issue(field, "invalid", `Lodging ${field} must be an integer between 1 and ${max}.`));
+  if (record.timeZone !== undefined) {
+    if (isTimeZone(record.timeZone)) input.timeZone = record.timeZone; else issues.push(issue("timeZone", "invalid", "Lodging timeZone is not supported."));
   }
   if (record.mapsUrl !== undefined) {
     if (record.mapsUrl === null || (typeof record.mapsUrl === "string" && record.mapsUrl.length <= MAX_MAPS_URL_LENGTH)) input.mapsUrl = (record.mapsUrl as string | null)?.trim() || null;
     else issues.push(issue("mapsUrl", "invalid", "Lodging mapsUrl must be text or null."));
-  }
-  for (const field of ["checkIn", "checkOut"] as const) {
-    const value = record[field];
-    if (value === undefined) continue;
-    if (value === null || isCalendarDate(value)) input[field] = value; else issues.push(issue(field, "invalid", `Lodging ${field} must be a date.`));
   }
   if (record.payments !== undefined || record.shares !== undefined) {
     const rows = parsePostExpenseInput({ ...(record.payments === undefined ? {} : { payments: record.payments }), ...(record.shares === undefined ? {} : { shares: record.shares }) });
@@ -111,16 +122,13 @@ export const parseLodgingInput = (raw: unknown): Result<LodgingInput, Validation
  * Merges the input into the stored lodging (or builds a new one) and validates the result. `memberIds` are the current members among the
  * users named by the input or the stored lodging: like in the expenses, a former member already named stays, a new stranger does not enter.
  */
-export const applyLodging = ({ existing, input, identity, memberIds }: { existing: Lodging | undefined; input: LodgingInput;
-  identity: Pick<Lodging, "id" | "tripId" | "destinationId" | "createdAt">; memberIds: readonly ObjectId[] }): Result<Lodging, ValidationError> => {
-  const merged: Lodging = { name: "", price: null, currency: null, priceBasis: "total", people: null, nights: null, mapsUrl: null, checkIn: null, checkOut: null,
+export const applyLodging = ({ existing, input, identity, memberIds, context }: { existing: Lodging | undefined; input: LodgingInput;
+  identity: Pick<Lodging, "id" | "tripId" | "destinationId" | "createdAt">; memberIds: readonly ObjectId[]; context: LodgingContext }): Result<Lodging, ValidationError> => {
+  const draft: Lodging = { name: "", price: null, currency: null, priceBasis: "total", people: null, nights: null, mapsUrl: null, timeZone: "UTC",
     ...existing, ...input, payments: existing?.payments ?? [], shares: existing?.shares ?? [], ...identity };
   const issues: ValidationIssue[] = [];
+  const merged = resolveLodging(draft, context);
   if (merged.name === "") issues.push(issue("name", "required", "Lodging name is required."));
-  if (merged.checkIn !== null && merged.checkOut !== null && merged.checkOut <= merged.checkIn) issues.push(issue("checkOut", "before_check_in", "Lodging checkOut must be after checkIn."));
-  // Only what the basis uses is kept: a leftover number would look like part of the price.
-  if (!lodgingChargesPeople(merged.priceBasis)) merged.people = null;
-  if (!lodgingChargesNights(merged.priceBasis)) merged.nights = null;
   if (merged.price === null) {
     merged.currency = null;
     merged.priceBasis = "total"; merged.people = null; merged.nights = null;
@@ -128,10 +136,14 @@ export const applyLodging = ({ existing, input, identity, memberIds }: { existin
     return issues.length > 0 ? err(new ValidationError(issues)) : ok(merged);
   }
   if (merged.currency === null) issues.push(issue("currency", "required", "Lodging currency is required."));
-  if (lodgingChargesPeople(merged.priceBasis) && merged.people === null) issues.push(issue("people", "required", "Lodging people is required."));
-  if (lodgingChargesNights(merged.priceBasis) && merged.nights === null) issues.push(issue("nights", "required", "Lodging nights is required."));
   if (issues.length > 0) return err(new ValidationError(issues));
   const cents = lodgingTotalCents(merged);
+  const known = (!lodgingChargesPeople(merged.priceBasis) || merged.people !== null) && (!lodgingChargesNights(merged.priceBasis) || merged.nights !== null);
+  // The price is kept while the nights are not known yet; there is still no total to pay or share.
+  if (!known) {
+    return (input.payments?.length ?? 0) > 0 || (input.shares?.length ?? 0) > 0
+      ? err(new ValidationError([issue("nights", "required", "Lodging nights are needed to register payments or shares.")])) : ok(merged);
+  }
   if (cents === null || cents > MAX_AMOUNT_CENTS) return err(new ValidationError([issue("price", "exceeds_max", "Lodging total exceeds the allowed maximum.")]));
   const plan = applyPostExpense({ existing: existing === undefined ? undefined : lodgingAsExpense(merged), tripId: merged.tripId, postId: merged.id, id: merged.id,
     createdAt: merged.createdAt, memberIds, input: { totalAmount: cents / 100, currency: merged.currency!,

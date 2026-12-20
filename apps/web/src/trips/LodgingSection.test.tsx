@@ -13,14 +13,17 @@ const id = (n: number) => n.toString(16).padStart(24, "0");
 const me = id(20), beto = id(21);
 const people: PhotoPeople = { loaded: true, currentUserId: me, names: new Map([[me, "Ana"], [beto, "Beto"]]) };
 const house = (extra: Partial<TripLodging> = {}): TripLodging => ({ id: id(1), tripId: id(2), destinationId: id(3), name: "Casa", price: 10000, currency: "ARS", priceBasis: "per_person_night", people: 4, nights: 3,
-  mapsUrl: null, checkIn: null, checkOut: null, payments: [], shares: [], createdAt: "2026-12-01T10:00:00.000Z", ...extra });
-async function render(items: TripLodging[], options: { balance?: boolean; api?: object } = {}) {
+  mapsUrl: null, payments: [], shares: [], createdAt: "2026-12-01T10:00:00.000Z", ...extra });
+const local = (day: string, hour: string) => new Date(`${day}T${hour}:00`).toISOString();
+/** Del 30 al 2: tres noches. */
+const transports = [{ destinationId: id(3), direction: "outbound", arrivalAt: local("2026-12-30", "12:00"), departureAt: local("2026-12-30", "09:00") }, { destinationId: id(3), direction: "return", departureAt: local("2027-01-02", "10:00"), arrivalAt: local("2027-01-02", "13:00") }];
+async function render(items: TripLodging[], options: { balance?: boolean; api?: object; transports?: object[] } = {}) {
   const api = { list: vi.fn(), create: vi.fn(async (_trip: string, _destination: string, input: object) => ({ ok: true, value: house({ ...input }) })),
     update: vi.fn(async (_trip: string, _id: string, input: object) => ({ ok: true, value: house({ ...input }) })), remove: vi.fn(async () => ({ ok: true, value: undefined })), ...options.api };
   const onSaved = vi.fn(), onRemoved = vi.fn();
   const container = document.createElement("div"); document.body.append(container);
   const root = createRoot(container); roots.push(root);
-  await act(async () => root.render(<LodgingSection tripId={id(2)} destinationId={id(3)} destinationName="Córdoba" items={items} transports={[]} people={people} balance={options.balance ?? false}
+  await act(async () => root.render(<LodgingSection tripId={id(2)} destinationId={id(3)} destinationName="Córdoba" items={items} transports={(options.transports ?? transports) as never} people={people} balance={options.balance ?? false}
     lodgings={api as never} onSaved={onSaved} onRemoved={onRemoved} />));
   return { container, api, onSaved, onRemoved };
 }
@@ -35,16 +38,31 @@ const submit = () => act(async () => { document.querySelector('[role="dialog"] f
 const dialog = () => document.querySelector('[role="dialog"]');
 
 describe("LodgingSection", () => {
-  it("agrega una estadía que cobra por persona y por noche, mostrando el total antes de guardar", async () => {
+  it("con un solo lugar calcula personas y noches sin preguntar nada", async () => {
     const { container, api, onSaved } = await render([]);
     expect(container.textContent).toContain("Todavía no cargaste dónde se quedan.");
     await click("Agregar estadía");
-    await type("name", "Casa"); await type("checkIn", "2026-12-30"); await type("checkOut", "2027-01-02");
+    expect(dialog()!.querySelector('[type="date"]')).toBeNull();
+    await type("name", "Casa");
     await type("price", "10000"); await type("currency", "ARS"); await type("priceBasis", "per_person_night");
     expect(dialog()!.textContent).toContain("Total: ARS 60.000,00"); expect(dialog()!.textContent).toContain("ARS 10.000,00 × 2 personas × 3 noches");
+    expect(dialog()!.querySelector('[name="people"], [name="nights"]')).toBeNull();
     await submit();
-    expect(api.create).toHaveBeenCalledExactlyOnceWith(id(2), id(3), { name: "Casa", price: 10000, currency: "ARS", priceBasis: "per_person_night", people: 2, nights: 3, mapsUrl: null, checkIn: "2026-12-30", checkOut: "2027-01-02" });
+    expect(api.create).toHaveBeenCalledExactlyOnceWith(id(2), id(3), { name: "Casa", price: 10000, currency: "ARS", priceBasis: "per_person_night", mapsUrl: null,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     expect(onSaved).toHaveBeenCalledTimes(1); expect(dialog()).toBeNull();
+  });
+  it("un destino tiene un solo lugar: con uno cargado no ofrece otro, y avisa si alguien se adelantó", async () => {
+    const { container } = await render([house()]);
+    expect(Array.from(container.querySelectorAll("button")).some((item) => item.textContent?.startsWith("Agregar"))).toBe(false);
+    await render([], { api: { create: vi.fn().mockResolvedValue({ ok: false, error: { kind: "client", code: "JourneyConflictError" } }) } });
+    await click("Agregar estadía"); await type("name", "Hostel"); await submit();
+    expect(dialog()!.textContent).toContain("Alguien ya cargó la estadía de este destino.");
+  });
+  it("sin los transportes cargados explica por qué todavía no hay total", async () => {
+    await render([], { transports: [] });
+    await click("Agregar estadía"); await type("price", "10"); await type("currency", "USD"); await type("priceBasis", "per_night");
+    expect(dialog()!.textContent).toContain("El total se calcula cuando cargues la llegada y la salida del destino.");
   });
   it("no envía un formulario con errores y pregunta antes de perder lo escrito", async () => {
     const { api } = await render([]);
@@ -87,10 +105,14 @@ describe("LodgingSection", () => {
 });
 
 describe("lectura de estadías", () => {
+  it("distingue que el destino ya tiene estadía", async () => {
+    const result = await createTripLodgingApi({ post: async () => ({ ok: false, error: { kind: "client", status: 409, code: "JourneyConflictError" } }) } as never).create(id(2), id(3), {} as never);
+    expect(result).toMatchObject({ ok: false, error: { code: "JourneyConflictError" } });
+  });
   const read = (lodging: unknown) => createTripLodgingApi({ get: async () => ({ ok: true, value: { lodgings: [lodging] } }) } as never).list(id(2));
-  it("acepta la forma esperada y rechaza un precio sin lo que necesita para calcularse", async () => {
+  it("acepta la forma esperada y rechaza un precio sin moneda", async () => {
     expect((await read(house())).ok).toBe(true);
     expect((await read(house({ price: null, currency: null, priceBasis: "total", people: null, nights: null }))).ok).toBe(true);
-    for (const bad of [house({ currency: null }), house({ nights: null }), { ...house(), priceBasis: "weekly" }, { ...house(), payments: undefined }, null]) expect((await read(bad)).ok).toBe(false);
+    for (const bad of [house({ currency: null }), house({ nights: 0 }), { ...house(), priceBasis: "weekly" }, { ...house(), payments: undefined }, null]) expect((await read(bad)).ok).toBe(false);
   });
 });

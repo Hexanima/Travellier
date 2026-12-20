@@ -1,9 +1,9 @@
 import { ObjectId as MongoObjectId, type ClientSession, type Db } from "mongodb";
-import { createCurrency, createObjectId, err, LODGING_PRICE_BASES, LodgingNotFoundError, ok, TaggedError, TripNotFoundError, UnknownError,
-  type AsyncResult, type ExpensePayment, type ExpenseShare, type Lodging, type ObjectId, type TripLodgingPort, type TripLodgingScope } from "app-domain";
+import { createCurrency, createObjectId, err, LODGING_PRICE_BASES, LodgingNotFoundError, ok, resolveLodging, TaggedError, TripNotFoundError, UnknownError,
+  type AsyncResult, type ExpensePayment, type ExpenseShare, type Lodging, type LodgingContext, type ObjectId, type TripLodgingPort, type TripLodgingScope } from "app-domain";
 import { readRows, writeRows, type StoredRow } from "./post-expense-store.js";
 
-type LodgingDocument = Omit<Lodging, "id" | "tripId" | "destinationId" | "payments" | "shares"> & {
+type LodgingDocument = Omit<Lodging, "id" | "tripId" | "destinationId" | "payments" | "shares" | "people" | "nights"> & {
   _id: MongoObjectId; tripId: MongoObjectId; destinationId: MongoObjectId; payments: StoredRow[]; shares: StoredRow[] };
 const domainId = (value: MongoObjectId): ObjectId => {
   const parsed = createObjectId(value.toHexString());
@@ -14,17 +14,28 @@ const toLodging = (value: LodgingDocument): Lodging => {
   const currency = createCurrency(value.currency);
   return { id: domainId(value._id), tripId: domainId(value.tripId), destinationId: domainId(value.destinationId), name: value.name,
     price: value.price ?? null, currency: currency.ok ? currency.value : null,
-    priceBasis: LODGING_PRICE_BASES.includes(value.priceBasis) ? value.priceBasis : "total", people: value.people ?? null, nights: value.nights ?? null,
-    mapsUrl: value.mapsUrl ?? null, checkIn: value.checkIn ?? null, checkOut: value.checkOut ?? null,
+    priceBasis: LODGING_PRICE_BASES.includes(value.priceBasis) ? value.priceBasis : "total", people: null, nights: null, timeZone: value.timeZone ?? "UTC",
+    mapsUrl: value.mapsUrl ?? null,
     payments: readRows<ExpensePayment>(value.payments), shares: readRows<ExpenseShare>(value.shares), createdAt: value.createdAt };
 };
-const toDocument = ({ id, tripId, destinationId, payments, shares, ...fields }: Lodging): LodgingDocument => ({ ...fields, _id: new MongoObjectId(id),
-  tripId: new MongoObjectId(tripId), destinationId: new MongoObjectId(destinationId), payments: writeRows(payments), shares: writeRows(shares) });
+/** `people` and `nights` are derived: they are never written. */
+const toDocument = ({ id, tripId, destinationId, payments, shares, name, price, currency, priceBasis, mapsUrl, timeZone, createdAt }: Lodging): LodgingDocument => ({
+  _id: new MongoObjectId(id), tripId: new MongoObjectId(tripId), destinationId: new MongoObjectId(destinationId), name, price, currency, priceBasis, mapsUrl, timeZone, createdAt, payments: writeRows(payments), shares: writeRows(shares) });
 
-/** Lodgings of a Trip by check-in (the undated ones last) and creation; shared with the itinerary and balance reads. */
-export const readTripLodgings = async (database: Db, tripId: MongoObjectId, session: ClientSession): Promise<Lodging[]> =>
-  (await database.collection<LodgingDocument>("lodgings").find({ tripId }, { session }).sort({ createdAt: 1, _id: 1 }).toArray()).map(toLodging)
-    .sort((a, b) => (a.checkIn ?? "9999").localeCompare(b.checkIn ?? "9999"));
+const readContext = async (database: Db, tripId: MongoObjectId, session: ClientSession): Promise<LodgingContext> => {
+  const memberCount = await database.collection("tripMembers").countDocuments({ tripId }, { session });
+  const transports = await database.collection<{ destinationId: MongoObjectId; direction: string; departureAt: Date; arrivalAt: Date }>("transports")
+    .find({ tripId }, { session, projection: { destinationId: 1, direction: 1, departureAt: 1, arrivalAt: 1 } }).toArray();
+  return { memberCount, transports: transports.map((item) => ({ destinationId: item.destinationId.toHexString(), direction: item.direction, departureAt: item.departureAt, arrivalAt: item.arrivalAt })) };
+};
+
+/** Lodgings of a Trip, with the people and nights of this moment; shared with the itinerary and balance reads. */
+export const readTripLodgings = async (database: Db, tripId: MongoObjectId, session: ClientSession): Promise<Lodging[]> => {
+  const stored = (await database.collection<LodgingDocument>("lodgings").find({ tripId }, { session }).sort({ createdAt: 1, _id: 1 }).toArray()).map(toLodging);
+  if (stored.length === 0) return [];
+  const context = await readContext(database, tripId, session);
+  return stored.map((lodging) => resolveLodging(lodging, context));
+};
 
 const createScope = (database: Db, tripId: ObjectId, session: ClientSession): TripLodgingScope => {
   const mongoTripId = new MongoObjectId(tripId), options = { session };
@@ -37,10 +48,7 @@ const createScope = (database: Db, tripId: ObjectId, session: ClientSession): Tr
     listMemberUserIds: async (userIds) => ok((await members.find({ tripId: mongoTripId, userId: { $in: userIds.map((id) => new MongoObjectId(id)) } },
       { ...options, projection: { userId: 1 } }).toArray()).map((member) => domainId(member.userId))),
     listLodgings: async () => ok(await readTripLodgings(database, mongoTripId, session)),
-    findLodging: async (lodgingId) => {
-      const found = await lodgings.findOne({ _id: new MongoObjectId(lodgingId), tripId: mongoTripId }, options);
-      return ok(found === null ? undefined : toLodging(found));
-    },
+    readContext: async () => ok(await readContext(database, mongoTripId, session)),
     insertLodging: async (lodging) => {
       if (lodging.tripId !== tripId) throw new TripNotFoundError();
       await lodgings.insertOne(toDocument(lodging), options);

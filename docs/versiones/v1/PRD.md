@@ -283,7 +283,7 @@ Cada día muestra:
 - **Gastos** reúne en una sola pantalla, en ambos modos, el total del viaje por moneda, todos los gastos (también los de fuera del itinerario) y el transporte. El total es el de todo el grupo: los gastos, las estadías y el costo por persona de cada transporte multiplicado por los integrantes actuales, porque el grupo viaja junto. Se muestra aunque solo haya transportes, sin convertir monedas. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
 - Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
 - El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
-- Destinos, transportes y estadía muestra cada tramo y cada estadía resumidos y abre su formulario al agregar o editar.
+- Destinos, transportes y estadía muestra cada tramo y la estadía resumidos y abre su formulario al agregar o editar.
 - Los detalles y formularios se abren fuera de las pestañas. Volver restaura el origen, destino, día, pestaña y posición de lectura; volver desde las pestañas raíz sale a Mis viajes.
 - Cambiar de día en el itinerario conserva el scroll del contenido y de la tira de fechas. Elegir nuevamente el mismo día no reinicia la vista.
 - Al abrir el itinerario se muestra el día de hoy si pertenece al viaje; si no, su primer día.
@@ -516,9 +516,11 @@ La pantalla **Gastos** muestra el costo del transporte para todo el grupo (`cost
 
 #### Estadía
 
-Cada destino puede tener ninguna, una o varias estadías, con nombre y, opcionales, fechas de entrada y salida, link de Maps y precio con moneda. Al cargar el precio se elige cómo se cobra: **total**, **por persona**, **por noche** o **por persona y noche**. Las personas y las noches se proponen (integrantes actuales y fechas) y se pueden corregir; quedan guardadas con la estadía, así que lo pagado no cambia si alguien entra o sale del viaje.
+Cada destino puede tener **una sola estadía**, opcional, con nombre y, si se quiere, link de Maps y precio con moneda. Cambiar de lugar durante el viaje es otro destino (aunque sea la misma ciudad), con su propia estadía y sus propios traslados entre un lugar y otro.
 
-Cualquier integrante la agrega, edita o elimina. Su total suma al **Total del viaje** en los dos modos. En modo balance se registra además quién pagó y el reparto, con las mismas reglas que los gastos, y entra en saldos y compensaciones; si falta un dato aparece en «Gastos por completar». No pertenece a un recuerdo ni modifica las fechas del viaje. Un destino con estadías no se puede eliminar.
+Al cargar el precio solo se elige cómo se cobra: **total**, **por persona**, **por noche** o **por persona y noche**. Las personas y las noches se calculan solas y no se preguntan: son los integrantes actuales y las noches locales entre la llegada al destino y la salida, y cambian si cambia el grupo o un transporte. Si falta la llegada o la salida, el precio se conserva y el total queda pendiente, sin inventarlo.
+
+Cualquier integrante la agrega, edita o elimina. Su total suma al **Total del viaje** en los dos modos. En modo balance se registra además quién pagó y el reparto, con las mismas reglas que los gastos, y entra en saldos y compensaciones; si falta un dato aparece en «Gastos por completar». No pertenece a un recuerdo ni modifica las fechas del viaje. Un destino con estadía no se puede eliminar.
 
 #### Modos (configurables por Trip)
 
@@ -655,14 +657,11 @@ Un transporte por segmento (ida o vuelta) por destino.
   tripId: ObjectId,
   destinationId: ObjectId,
   name: String,              // hasta 120 caracteres
-  price: Number | null,      // sin precio: currency, people y nights quedan en null
+  price: Number | null,      // sin precio, currency es null
   currency: "ARS" | "EUR" | "USD" | null,
   priceBasis: String,        // "total" | "per_person" | "per_night" | "per_person_night"
-  people: Number | null,     // 1 a 100, solo si se cobra por persona
-  nights: Number | null,     // 1 a 365, solo si se cobra por noche
   mapsUrl: String | null,
-  checkIn: String | null,    // "AAAA-MM-DD", fecha del lugar, sin zona horaria
-  checkOut: String | null,
+  timeZone: String,          // zona local de quien la cargó, para contar noches
   payments: Array,           // mismas reglas que postExpenses
   shares: Array,
   createdAt: Date
@@ -856,7 +855,7 @@ trips:                  { inviteCode: 1 } unique, { visibility: 1 }
 tripMembers:            { tripId: 1, userId: 1 } unique, { userId: 1 }
 destinations:           { tripId: 1, order: 1 }
 transports:             { tripId: 1 }, { destinationId: 1 }
-lodgings:               { tripId: 1, destinationId: 1 }
+lodgings:               { tripId: 1, destinationId: 1 } unique
 itineraryDays:          { tripId: 1, order: 1 }
 activities:             { tripId: 1 }, { dayId: 1 }
 activityParticipations: { activityId: 1, userId: 1 } unique, { tripId: 1, userId: 1, status: 1 }

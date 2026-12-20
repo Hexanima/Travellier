@@ -157,7 +157,8 @@ function BalanceSections({ tripId, ready, create, location, navigate }: { tripId
     openEditFrom(navigate, location, { tripId, postId, anchor: balanceAnchor(expenseId), label: "balance", focus: action === "split" ? "split" : "expense" });
   };
   return <>
-    {balance.currencies.length === 0
+    {/* With the pending ones listed below, saying that none is complete would repeat it. */}
+    {ready.expenses && balance.currencies.length === 0 && balance.excludedExpenses.length > 0 ? null : balance.currencies.length === 0
       ? <section className="trips-empty">
         <p>Todavía no hay gastos completos para calcular un balance.</p>
         {ready.expenses ? null : <Link className="ui-button" to={create}>Nuevo recuerdo</Link>}

@@ -7,7 +7,7 @@ import { expenseAnchor } from "./post-origin.js";
 import { tripExpensePosts, type PostWithExpense } from "./trip-expense-posts.js";
 import type { TripItineraryResponse } from "./trip-itinerary-api.js";
 import { tripTotals } from "./trip-total.js";
-import { lodgingBreakdown, lodgingTotal } from "./lodging-view.js";
+import { lodgingBreakdown, lodgingMissing, lodgingTotal } from "./lodging-view.js";
 
 const line = (text: string | null | undefined) => text?.replace(/\s+/g, " ").trim() || undefined;
 
@@ -62,8 +62,8 @@ export function TripLodgingCosts({ itinerary }: { itinerary: TripItineraryRespon
     <h2 id="trip-lodging-costs">Estadía</h2>
     <List className="itinerary-posts" aria-label="Estadías del viaje">
       {places.map((lodging) => <ListItem className="itinerary-nested-post trip-expense" key={lodging.id} data-trip-lodging={lodging.id}>
-        <span className="trip-expense__title">{lodging.name}</span><strong className="trip-expense__amount">{lodgingTotal(lodging)}</strong>
-        <span className="itinerary-secondary">{[destinations.get(lodging.destinationId), lodgingBreakdown(lodging)].filter(Boolean).join(" · ")}</span>
+        <span className="trip-expense__title">{lodging.name}</span><strong className="trip-expense__amount">{lodgingTotal(lodging) ?? "Sin total"}</strong>
+        <span className="itinerary-secondary">{[destinations.get(lodging.destinationId), lodgingBreakdown(lodging), lodgingMissing(lodging)].filter(Boolean).join(" · ")}</span>
       </ListItem>)}
     </List>
   </section>;

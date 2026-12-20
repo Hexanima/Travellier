@@ -59,7 +59,7 @@ const expectedIndexes: Record<string, IndexDescription[]> = {
     { key: { tripId: 1 }, name: "tripId" },
     { key: { destinationId: 1 }, name: "destinationId" },
   ],
-  lodgings: [{ key: { tripId: 1, destinationId: 1 }, name: "tripId_destinationId" }],
+  lodgings: [{ key: { tripId: 1, destinationId: 1 }, name: "tripId_destinationId_unique", unique: true }],
   itineraryDays: [{ key: { tripId: 1, order: 1 }, name: "tripId_order" }],
   activities: [
     { key: { tripId: 1 }, name: "tripId" },

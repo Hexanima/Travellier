@@ -1,5 +1,6 @@
 import { applyLodging, parseLodgingInput, type Lodging, type LodgingInput } from "../../entities/lodging.js";
 import { DestinationNotFoundError } from "../../errors/destination-not-found-error.js";
+import { JourneyConflictError } from "../../errors/journey-conflict-error.js";
 import { LodgingNotFoundError } from "../../errors/lodging-not-found-error.js";
 import { TripNotFoundError } from "../../errors/trip-not-found-error.js";
 import type { TripLodgingPort, TripLodgingScope } from "../../ports/trip-lodging-port.js";
@@ -19,6 +20,12 @@ const asMember = <T>(payload: ListTripLodgingsPayload, work: (scope: TripLodging
   const member = await scope.isMember(payload.authenticatedUserId);
   if (!member.ok) return member;
   return member.value ? work(scope) : err(new TripNotFoundError());
+};
+const surroundings = async (scope: TripLodgingScope) => {
+  const lodgings = await scope.listLodgings();
+  if (!lodgings.ok) return lodgings;
+  const context = await scope.readContext();
+  return context.ok ? ok({ lodgings: lodgings.value, context: context.value }) : context;
 };
 const namedMembers = async (scope: TripLodgingScope, input: LodgingInput, existing?: Lodging): AsyncResult<ObjectId[]> => {
   const ids = [...input.payments ?? [], ...input.shares ?? [], ...existing?.payments ?? [], ...existing?.shares ?? []].flatMap((row) => {
@@ -43,7 +50,11 @@ export const createTripLodging: UseCase<LodgingDependencies & { createId: () => 
       if (!destination.value) return err(new DestinationNotFoundError());
       const memberIds = await namedMembers(scope, input.value);
       if (!memberIds.ok) return memberIds;
-      const lodging = applyLodging({ existing: undefined, input: input.value, memberIds: memberIds.value,
+      const around = await surroundings(scope);
+      if (!around.ok) return around;
+      // One place per destination: changing places is another destination.
+      if (around.value.lodgings.some((item) => item.destinationId === payload.destinationId)) return err(new JourneyConflictError());
+      const lodging = applyLodging({ existing: undefined, input: input.value, memberIds: memberIds.value, context: around.value.context,
         identity: { id, tripId: payload.tripId, destinationId: payload.destinationId, createdAt } });
       if (!lodging.ok) return lodging;
       const saved = await scope.insertLodging(lodging.value);
@@ -56,13 +67,13 @@ export const updateTripLodging: UseCase<LodgingDependencies, UpdateTripLodgingPa
   execute: ({ lodgings }, payload) => lodgings.write(payload.tripId, asMember(payload, async (scope) => {
     const input = parseLodgingInput(payload.lodging);
     if (!input.ok) return input;
-    const found = await scope.findLodging(payload.lodgingId);
-    if (!found.ok) return found;
-    const existing = found.value;
+    const around = await surroundings(scope);
+    if (!around.ok) return around;
+    const existing = around.value.lodgings.find((item) => item.id === payload.lodgingId);
     if (existing === undefined) return err(new LodgingNotFoundError());
     const memberIds = await namedMembers(scope, input.value, existing);
     if (!memberIds.ok) return memberIds;
-    const lodging = applyLodging({ existing, input: input.value, memberIds: memberIds.value,
+    const lodging = applyLodging({ existing, input: input.value, memberIds: memberIds.value, context: around.value.context,
       identity: { id: existing.id, tripId: existing.tripId, destinationId: existing.destinationId, createdAt: existing.createdAt } });
     if (!lodging.ok) return lodging;
     const saved = await scope.replaceLodging(lodging.value);
@@ -72,8 +83,8 @@ export const updateTripLodging: UseCase<LodgingDependencies, UpdateTripLodgingPa
 
 export const deleteTripLodging: UseCase<LodgingDependencies, DeleteTripLodgingPayload, void, TaggedError> = {
   execute: ({ lodgings }, payload) => lodgings.write(payload.tripId, asMember(payload, async (scope) => {
-    const found = await scope.findLodging(payload.lodgingId);
+    const found = await scope.listLodgings();
     if (!found.ok) return found;
-    return found.value === undefined ? err(new LodgingNotFoundError()) : scope.deleteLodging(payload.lodgingId);
+    return !found.value.some((item) => item.id === payload.lodgingId) ? err(new LodgingNotFoundError()) : scope.deleteLodging(payload.lodgingId);
   })),
 };

@@ -3,9 +3,8 @@ import { networkNotice } from "../api/index.js";
 import { Button, Icon, Modal } from "../components/index.js";
 import { LocationPreview } from "./LocationPreview.js";
 import { LodgingDialog, LodgingSplitDialog } from "./LodgingDialog.js";
-import { lodgingBreakdown, lodgingDates, lodgingSettled, lodgingTotal } from "./lodging-view.js";
+import { lodgingBreakdown, lodgingMissing, lodgingSettled, lodgingTotal } from "./lodging-view.js";
 import type { PhotoPeople } from "./photo-people.js";
-import { toLocalDateTime, currentTimeZone } from "./transport-local-time.js";
 import type { JourneyTransport } from "./trip-journey-api.js";
 import type { TripLodging, TripLodgingApi } from "./trip-lodging-api.js";
 import "./itinerary.css";
@@ -15,16 +14,13 @@ type Props = { tripId: string; destinationId: string; destinationName: string; i
   lodgings: TripLodgingApi; onSaved: (lodging: TripLodging) => void; onRemoved: (lodgingId: string) => void };
 type Open = { kind: "new" } | { kind: "edit" | "split" | "delete"; lodging: TripLodging };
 
-/** Places to stay in a destination: none, one or several. */
+/** Where the group stays in a destination: one place at most. Moving to another one is another destination. */
 export function LodgingSection({ tripId, destinationId, destinationName, items, transports, people, balance, lodgings, onSaved, onRemoved }: Props) {
   const [open, setOpen] = useState<Open>();
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string>();
   const busy = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const localDay = (iso: string | undefined) => iso === undefined ? undefined : toLocalDateTime(iso, currentTimeZone()).slice(0, 10);
-  const defaults = { ...(people.loaded ? { people: people.names.size } : {}), checkIn: localDay(transports.find((item) => item.direction === "outbound")?.arrivalAt),
-    checkOut: localDay(transports.find((item) => item.direction === "return")?.departureAt) };
   const close = () => setOpen(undefined);
   const saved = (lodging: TripLodging) => { onSaved(lodging); close(); };
   const remove = async (lodging: TripLodging) => {
@@ -42,7 +38,7 @@ export function LodgingSection({ tripId, destinationId, destinationName, items, 
       <h3 ref={heading} tabIndex={-1}>Estadía</h3>
       {items.length === 0 ? <p className="itinerary-secondary">Todavía no cargaste dónde se quedan.</p> : <ul className="lodging-list">
         {items.map((lodging) => {
-          const total = lodgingTotal(lodging), detail = [lodgingBreakdown(lodging), lodgingDates(lodging)].filter(Boolean);
+          const total = lodgingTotal(lodging), detail = [lodgingBreakdown(lodging), lodgingMissing(lodging)].filter((text) => text !== undefined);
           return <li key={lodging.id} data-lodging={lodging.id}>
             <div className="journey-summary__facts"><Icon name="bed" /><p><strong>{lodging.name}</strong>{total ? ` · ${total}` : ""}
               {detail.map((text) => <span key={text} className="itinerary-secondary">{text}</span>)}
@@ -56,9 +52,10 @@ export function LodgingSection({ tripId, destinationId, destinationName, items, 
           </li>;
         })}
       </ul>}
-      <Button variant="secondary" onClick={() => setOpen({ kind: "new" })}><Icon name="plus" />{items.length === 0 ? "Agregar estadía" : "Agregar otra estadía"}</Button>
+      {items.length === 0 ? <Button variant="secondary" onClick={() => setOpen({ kind: "new" })}><Icon name="plus" />Agregar estadía</Button> : null}
     </div>
-    {open?.kind === "new" || open?.kind === "edit" ? <LodgingDialog tripId={tripId} destinationId={destinationId} defaults={defaults} lodgings={lodgings} onSaved={saved} onClose={close}
+    {open?.kind === "new" || open?.kind === "edit" ? <LodgingDialog tripId={tripId} destinationId={destinationId} lodgings={lodgings}
+      memberCount={people.names.size} transports={transports} onSaved={saved} onClose={close}
       {...(open.kind === "edit" ? { existing: open.lodging } : {})} /> : null}
     {open?.kind === "split" ? <LodgingSplitDialog tripId={tripId} lodging={open.lodging} people={people} lodgings={lodgings} onSaved={saved} onClose={close} /> : null}
     {open?.kind === "delete" ? <div className="members-dialog"><Modal isOpen closeOnEscape title="Eliminar estadía" loading={removing} error={removeError} onClose={close}>

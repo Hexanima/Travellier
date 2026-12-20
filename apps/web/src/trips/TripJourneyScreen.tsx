@@ -194,6 +194,8 @@ export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) 
     // Publish the confirmed response before releasing the save lock, even if React has not rendered yet.
     confirmedJourney.current = { ...confirmedJourney.current, transports: updated };
     setTransports(updated);
+    // The nights of the places to stay come from the transports.
+    void loadPlaces();
   };
 
   const saveCoordinator: TransportSaveCoordinator = {
@@ -225,7 +227,7 @@ export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) 
           <Feedback>Los transportes solo están disponibles para integrantes del viaje.</Feedback> : null}
         {!loading && !loadError && trip?.kind === "member" ? (
           <>
-            <p className="journey-intro">Cargá cómo llegan, dónde se quedan y cómo se van de cada destino. Las fechas del viaje salen de los transportes.</p>
+            <p className="journey-intro">Cargá cómo llegan, dónde se quedan y cómo se van de cada destino. Si cambian de lugar, agregá otro destino con su propio traslado.</p>
             {placesFailed ? <div className="trips-state"><Feedback variant="error">{placesFailed}</Feedback>
               <Button variant="secondary" onClick={() => void loadPlaces()}>Reintentar estadías</Button></div> : null}
             <div className="journey-destinations">
@@ -250,8 +252,8 @@ export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) 
                       journey={journey} onSaved={onSaved} />)}
                     {lodgings && places ? <LodgingSection tripId={tripId!} destinationId={destination.id} destinationName={destination.name} lodgings={lodgings}
                       items={places.filter((place) => place.destinationId === destination.id)} transports={saved} people={people} balance={trip.expenseMode === "balance"}
-                      onSaved={(lodging) => setPlaces((current) => current?.some((place) => place.id === lodging.id) ? current.map((place) => place.id === lodging.id ? lodging : place) : [...current ?? [], lodging])}
-                      onRemoved={(id) => setPlaces((current) => current?.filter((place) => place.id !== id))} /> : null}
+                      onSaved={(lodging) => { setPlaces((current) => current?.some((place) => place.id === lodging.id) ? current.map((place) => place.id === lodging.id ? lodging : place) : [...current ?? [], lodging]); void loadPlaces(); }}
+                      onRemoved={(id) => { setPlaces((current) => current?.filter((place) => place.id !== id)); void loadPlaces(); }} /> : null}
                   </div>
                 </section>;
               })}
