@@ -36,12 +36,19 @@ describe("TransportCostSummary", () => {
     const container = await render({ totals: { byCurrency: [
       { currency: "ARS", totalCents: 123456, transportCount: 2 }, { currency: "USD", totalCents: 5000, transportCount: 1 }],
     withoutCurrency: { transportCount: 0 } }, transports: [transport("t1", 1234.56, "ARS")] });
-    expect(container.textContent).toContain("Costo de transporte por persona");
+    expect(container.textContent).toContain("Transporte por persona");
     expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toBe("ARS 1.234,56 · 2 transportes");
     expect(container.querySelector('[data-transport-currency="USD"]')?.textContent).toBe("USD 50,00 · 1 transporte");
     expect(container.querySelector('[data-transport-currency="EUR"]')).toBeNull();
     expect(container.textContent).not.toContain("Moneda sin indicar");
     expect(container.textContent).not.toContain("No es un gasto");
+  });
+
+  it("with the size of the group shows what everyone spends, and how it is made up", async () => {
+    const container = await render({ travelers: 3, totals: { byCurrency: [{ currency: "ARS", totalCents: 21_700_000, transportCount: 2 }], withoutCurrency: { transportCount: 0 } } });
+    expect(container.querySelector("h2")?.textContent).toBe("Transporte");
+    expect(container.querySelector('[data-transport-currency="ARS"] strong')?.textContent).toBe("ARS 651.000,00");
+    expect(container.textContent).toContain("ARS 217.000,00 por persona × 3");
   });
 
   it("lists a cost without currency apart, with its plain amount and no total", async () => {

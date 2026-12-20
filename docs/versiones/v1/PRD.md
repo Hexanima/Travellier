@@ -280,7 +280,7 @@ Cada día muestra:
 - **Viajes / Avisos / Perfil** forman la barra inferior, visible solo en esas tres pantallas; dentro de un viaje mandan sus propias pestañas. «Cerrar sesión» está en Perfil. Avisos muestra un punto cuando hay alguno posterior al último visto por esa cuenta en ese dispositivo; abrirlos lo apaga y no cambia participaciones ni la marca «Modificado».
 - Mis viajes ordena los activos: primero los que ya empezaron (con el distintivo «En curso»), después los próximos por fecha y al final los que no tienen fechas. Los finalizados van del más reciente al más antiguo.
 - El itinerario muestra primero el destino, los días y los planes, con el total gastado cada día; el calendario y la exportación van después.
-- **Gastos** reúne en una sola pantalla, en ambos modos, el total gastado por moneda, todos los gastos del viaje (también los de fuera del itinerario) y el costo de transporte por persona. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
+- **Gastos** reúne en una sola pantalla, en ambos modos, el total del viaje por moneda, todos los gastos (también los de fuera del itinerario) y el transporte. El total es el de todo el grupo: los gastos más el costo por persona de cada transporte multiplicado por los integrantes actuales, porque el grupo viaja junto. Se muestra aunque solo haya transportes, sin convertir monedas. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
 - Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
 - El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
 - Destinos y transportes muestra cada tramo resumido y abre su formulario al agregar o editar.
@@ -512,7 +512,7 @@ Los pagos y partes de quien salió o fue expulsado se conservan a su nombre, ide
 
 #### Costo de transportes
 
-La pantalla **Gastos** muestra el costo por persona de cada transporte (`costPerPerson`) como referencia de planificación. No es un gasto de un post ni entra en el balance. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
+La pantalla **Gastos** muestra el costo del transporte para todo el grupo (`costPerPerson` por los integrantes actuales) y lo suma al total del viaje. No es un gasto de un post ni entra en el balance entre personas. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
 
 #### Modos (configurables por Trip)
 

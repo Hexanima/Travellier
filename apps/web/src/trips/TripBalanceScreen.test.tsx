@@ -539,12 +539,14 @@ describe("Gastos: todo lo gastado en un solo lugar", () => {
     return value;
   };
   const rows = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>("[data-trip-expense]"));
+  const totals = (container: HTMLElement) => Array.from(container.querySelectorAll("[data-trip-total]")).map((item) => item.textContent);
   const h2 = (container: HTMLElement) => Array.from(container.querySelectorAll("h2")).map((item) => item.textContent);
   it("en modo registro muestra total por moneda, detalle y costo de transporte, sin deudas", async () => {
     const { container, list } = await render({ get: vi.fn().mockResolvedValue(ok(register)), itinerary: vi.fn().mockResolvedValue(ok(spent())) });
-    expect(h2(container)).toEqual(["Total gastado", "Detalle", "Costo de transporte por persona"]);
-    expect(Array.from(container.querySelectorAll("[data-expense-currency]")).map((item) => item.textContent)).toEqual(["ARS 25,50 · 1 gasto", "USD 10,00 · 1 gasto"]);
-    expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
+    expect(h2(container)).toEqual(["Total del viaje", "Detalle", "Transporte"]);
+    // Dos integrantes: 25,50 de gastos + 999,00 × 2 de transporte, sin mezclar monedas.
+    expect(totals(container)).toEqual(["ARS 2.023,50Gastos ARS 25,50 · Transporte ARS 1.998,00", "USD 10,00Gastos USD 10,00"]);
+    expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 1.998,00");
     expect(container.textContent).toContain("El balance está desactivado: no se calcula quién le debe a quién.");
     expect(container.textContent).not.toMatch(/Compensaciones|Debe |Tiene a favor/);
     expect(list).not.toHaveBeenCalled();
@@ -559,16 +561,29 @@ describe("Gastos: todo lo gastado en un solo lugar", () => {
   });
   it("en modo balance los saldos van entre el total y el detalle", async () => {
     const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(spent())) });
-    expect(h2(container)).toEqual(["Total gastado", "Pesos (ARS)", "Dólares (USD)", "Detalle", "Costo de transporte por persona"]);
+    expect(h2(container)).toEqual(["Total del viaje", "Pesos (ARS)", "Dólares (USD)", "Detalle", "Transporte"]);
   });
-  it("sin gastos hay una sola invitación, en los dos modos, y los transportes se siguen viendo", async () => {
+  it("solo con transportes muestra igual el total del viaje, en los dos modos, y una sola invitación a cargar gastos", async () => {
     const none = itineraryFixture() as TripItineraryResponse; none.posts.forEach((item) => { item.expense = null; });
     for (const value of [register, balance({ currencies: [], includedExpenseCount: 0 })]) {
       const { container } = await render({ get: vi.fn().mockResolvedValue(ok(value)), itinerary: vi.fn().mockResolvedValue(ok(none)) });
       expect(container.querySelectorAll(".trips-empty")).toHaveLength(1);
       expect(container.textContent).toContain("Todavía no hay gastos. Se cargan desde un recuerdo.");
-      expect(h2(container)).toEqual(["Costo de transporte por persona"]);
+      expect(h2(container)).toEqual(["Total del viaje", "Transporte"]);
+      expect(totals(container)).toEqual(["ARS 1.998,00Transporte ARS 1.998,00"]);
     }
+  });
+  it("si no se sabe cuántos son, el total avisa que falta el transporte en vez de sumarlo mal", async () => {
+    const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(spent())), members: vi.fn().mockResolvedValue({ ok: false, error: { kind: "network" } }) });
+    expect(totals(container)[0]).toBe("ARS 25,50Gastos ARS 25,50");
+    expect(container.textContent).toContain("Falta sumar el transporte");
+    expect(h2(container).at(-1)).toBe("Transporte por persona");
+  });
+  it("sin gastos ni costos de transporte no inventa un total en cero", async () => {
+    const none = itineraryFixture() as TripItineraryResponse; none.posts.forEach((item) => { item.expense = null; });
+    none.transports.forEach((item) => { item.costPerPerson = null; item.costCurrency = null; }); none.transportCostTotals = { byCurrency: [], withoutCurrency: { transportCount: 0 } };
+    const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(none)) });
+    expect(h2(container)).toEqual([]); expect(container.querySelectorAll(".trips-empty")).toHaveLength(1);
   });
   it("marca un costo de transporte sin moneda y no lo suma", async () => {
     const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(withUnindicatedTransportCost(itineraryFixture() as TripItineraryResponse))) });

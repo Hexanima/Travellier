@@ -148,7 +148,7 @@ El usuario pidió evaluar el diseño y corregirlo donde estuviera mal. Estas dec
 - **Cabecera del viaje:** «Volver», Actualizar y Configuración comparten la fila superior (íconos de 44px con nombre accesible); debajo, el nombre a 24/32 (20/28 bajo 360px).
 - **Personas:** avatar circular con iniciales (40px, o 28px en comentarios y asistencia) sobre soft/navy, con nombre y fecha al lado.
 - **Viaje en curso:** tarjeta con superficie de marca, como el destino; las demás conservan la superficie blanca.
-- **Costos de transporte:** el título es «Costo de transporte por persona», sin la nota «No es un gasto ni entra en el balance»: las reglas internas no se explican en pantalla.
+- **Costos de transporte:** en «Gastos» se titulan «Transporte», con el importe del grupo y debajo el valor por persona, sin la nota «No es un gasto ni entra en el balance»: las reglas internas no se explican en pantalla.
 - **Íconos** SVG propios de trazo 1.75 en lugar de caracteres. Los enlaces dentro de tarjetas no se subrayan.
 - **Comentarios y continuaciones** son filas con divisor, no tarjetas dentro de tarjetas.
 

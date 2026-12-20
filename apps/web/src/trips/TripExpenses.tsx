@@ -1,19 +1,31 @@
 import { List, ListItem } from "../components/index.js";
 import { ExpenseLines } from "./ExpenseLines.js";
-import { formatExpenseAmount, formatLocalDate, totalsOf } from "./expense-format.js";
+import { formatCents, formatExpenseAmount, formatLocalDate, totalsOf } from "./expense-format.js";
 import { authorLabel, type PhotoPeople } from "./photo-people.js";
 import { PostLink } from "./post-navigation.js";
 import { expenseAnchor } from "./post-origin.js";
 import { tripExpensePosts, type PostWithExpense } from "./trip-expense-posts.js";
 import type { TripItineraryResponse } from "./trip-itinerary-api.js";
+import { tripTotals } from "./trip-total.js";
 
 const line = (text: string | null | undefined) => text?.replace(/\s+/g, " ").trim() || undefined;
 
-/** How much the Trip spent, by currency. */
-export function TripExpenseTotals({ itinerary }: { itinerary: TripItineraryResponse }) {
+/** What the Trip costs to the whole group: expenses and transport together, with the part of each one below. */
+export function TripExpenseTotals({ itinerary, travelers }: { itinerary: TripItineraryResponse; travelers?: number }) {
+  const expenses = totalsOf(tripExpensePosts(itinerary));
+  const transport = itinerary.transportCostTotals.byCurrency;
+  const totals = tripTotals(expenses, transport, travelers);
+  const missingTransport = travelers === undefined && transport.length > 0;
+  if (totals.length === 0 && expenses.expenseCount === 0 && !missingTransport) return null;
   return <section className="activity-detail trip-expenses" aria-labelledby="trip-expenses-total">
-    <h2 id="trip-expenses-total">Total gastado</h2>
-    <ExpenseLines totals={totalsOf(tripExpensePosts(itinerary))} />
+    <h2 id="trip-expenses-total">Total del viaje</h2>
+    {totals.map(({ currency, totalCents, expensesCents, transportCents }) => <div key={currency} data-trip-total={currency}>
+      <p className="trip-total">{formatCents(totalCents, currency)}</p>
+      <p className="itinerary-secondary">{[expensesCents > 0 ? `Gastos ${formatCents(expensesCents, currency)}` : "", transportCents > 0 ? `Transporte ${formatCents(transportCents, currency)}` : ""].filter(Boolean).join(" · ")}</p>
+    </div>)}
+    {/* What cannot be added is said, never left out in silence. */}
+    <ExpenseLines totals={{ ...expenses, byCurrency: [] }} />
+    {missingTransport ? <p className="itinerary-secondary">Falta sumar el transporte: no pudimos leer cuántos integrantes son.</p> : null}
   </section>;
 }
 

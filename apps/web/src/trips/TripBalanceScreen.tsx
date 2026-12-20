@@ -100,6 +100,8 @@ function BalanceContent({ tripId, balance, posts, members, itinerary, timeZone =
 
   const unavailable = state.kind === "error" && ["not-found", "forbidden"].includes(state.error.kind);
   const create = `/trips/${tripId}/memories/new`;
+  // Who is in the group today: the transports are for all of them.
+  const travelers = state.kind === "ready" && state.people.loaded ? state.people.names.size : undefined;
   // With nothing spent there is nothing to total, list or settle: one invitation is enough.
   const noExpenses = state.kind === "ready" && state.expenses !== undefined && tripExpensePosts(state.expenses).length === 0;
   return <main className="app-shell trips-shell itinerary-shell trip-balance">
@@ -125,13 +127,14 @@ function BalanceContent({ tripId, balance, posts, members, itinerary, timeZone =
         {refreshError ? <Feedback variant="error">{refreshError}</Feedback> : null}
         {state.expensesFailed ? <div className="trips-state"><Feedback variant="error">{state.expenses ? "No pudimos actualizar la lista de gastos." : "No pudimos cargar la lista de gastos."}</Feedback>
           <Button variant="secondary" onClick={() => { void load(); }}>Reintentar</Button></div> : null}
+        {state.expenses ? <TripExpenseTotals itinerary={state.expenses} travelers={travelers} /> : null}
         {noExpenses ? <section className="trips-empty">
           <p>Todavía no hay gastos. Se cargan desde un recuerdo.</p>
           <Link className="ui-button" to={create}>Nuevo recuerdo</Link>
-        </section> : state.expenses ? <TripExpenseTotals itinerary={state.expenses} /> : null}
+        </section> : null}
         {state.balance.expenseMode === "balance" && !noExpenses ? <BalanceSections tripId={tripId ?? ""} ready={state} create={create} location={location} navigate={navigate} /> : null}
         {state.expenses && !noExpenses ? <TripExpenseList itinerary={state.expenses} people={state.people} tripId={tripId ?? ""} timeZone={timeZone} /> : null}
-        {state.expenses ? <TransportCostSummary totals={state.expenses.transportCostTotals} transports={state.expenses.transports} destinations={state.expenses.destinations} /> : null}
+        {state.expenses ? <TransportCostSummary totals={state.expenses.transportCostTotals} transports={state.expenses.transports} destinations={state.expenses.destinations} travelers={travelers} /> : null}
         <div className="balance-mode">
           {state.balance.expenseMode === "register" ? <p className="itinerary-secondary">El balance está desactivado: no se calcula quién le debe a quién.</p> : null}
           {state.people.role === "admin" ? <Link className="trips-settings-link" to={`/trips/${tripId}/config`}>Configurar modo de gastos</Link> : null}

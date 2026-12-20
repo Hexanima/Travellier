@@ -341,7 +341,7 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       ]);
       expect(summary()).toBeNull();
       await openExpenses(multi.id);
-      expect(summary()!.textContent).toContain("Costo de transporte por persona");
+      expect(summary()!.textContent).toContain("Transporte");
       expect(summary()!.querySelector('[data-transport-currency="USD"]')!.textContent).toContain(formatCents(12_345, "USD"));
       expect(summary()!.querySelector('[data-transport-currency="ARS"]')!.textContent).toContain(formatCents(5_000, "ARS"));
       expect(summary()!.textContent).not.toContain("No es un gasto");

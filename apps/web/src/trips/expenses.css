@@ -54,6 +54,9 @@
 .trip-expenses { gap: 8px; }
 .trip-balance .transport-cost-summary { display: grid; gap: 8px; }
 .trip-balance .transport-cost-summary p { margin: 0; line-height: 1.45; }
+.trip-total { font-size: 1.5rem; line-height: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.trip-expenses > div p { margin: 0; }
+.transport-cost-summary__each { display: block; }
 .trip-expenses .itinerary-posts { margin-top: 0; }
 .trip-expense { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; min-height: 44px; color: var(--ui-color-text); text-decoration: none; }
 .trip-expense:hover .trip-expense__title { color: var(--ui-color-brand); }
