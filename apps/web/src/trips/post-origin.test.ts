@@ -76,7 +76,7 @@ describe("post origin", () => {
     const anchor = balanceAnchor("000000000000000000000007");
     expect(anchor).toBe("data-balance-expense=000000000000000000000007");
     expect(balanceOrigin(tripId)).toEqual({ path, label: "balance" });
-    expect(originLabel("balance")).toBe("Volver al balance");
+    expect(originLabel("balance")).toBe("Volver a los gastos");
     const origin = { path, anchor, scrollY: 80, label: "balance" };
     expect(readOrigin({ origin }, tripId)).toEqual(origin);
     expect(readRestore({ restore: { anchor, scrollY: 80 } })).toEqual({ anchor, scrollY: 80 });

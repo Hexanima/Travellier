@@ -513,7 +513,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         } />
         <Route path="/trips/:tripId/journey" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripJourneyScreen trips={tripManagement} journey={tripJourney} itinerary={tripItinerary} />
+            <TripJourneyScreen trips={tripManagement} journey={tripJourney} />
           </TripRoute>
         } />
         <Route element={
@@ -525,7 +525,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/trips/:tripId/itinerary" element={
           <TripItineraryScreen itinerary={tripItinerary} activities={tripActivities} participations={tripParticipations} members={tripMembers} trips={tripManagement} calendarSync={activeCalendarSync} icsExport={icsExport} />
         } />
-        <Route path="/trips/:tripId/balance" element={<TripBalanceScreen balance={tripBalance} posts={tripPosts} members={tripMembers} />} />
+        <Route path="/trips/:tripId/balance" element={<TripBalanceScreen balance={tripBalance} posts={tripPosts} members={tripMembers} itinerary={tripItinerary} />} />
         <Route path="/trips/:tripId/memories" element={<MemoriesLayout />}>
           <Route index element={<TripMemoriesScreen posts={tripPosts} members={tripMembers} />} />
           <Route path="new" element={<PostComposer posts={tripPosts} itinerary={tripItinerary} photos={photoDeps} members={tripMembers} />} />

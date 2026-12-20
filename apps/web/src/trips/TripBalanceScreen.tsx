@@ -12,13 +12,20 @@ import type { TripBalance, TripBalanceApi } from "./trip-balance-api.js";
 import type { TripMembersApi } from "./trip-members-api.js";
 import type { TripFailure } from "./trip-management-api.js";
 import type { TripPostApi } from "./trip-post-api.js";
+import { TripExpenseList, TripExpenseTotals } from "./TripExpenses.js";
+import { tripExpensePosts } from "./trip-expense-posts.js";
+import { TransportCostSummary } from "./TransportCostSummary.js";
+import type { TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
 import { useRestorePosition } from "./use-restore-position.js";
 import { useTripRefresh } from "./use-trip-refresh.js";
 import "./itinerary.css";
 import "./expenses.css";
 
-export type TripBalanceScreenProps = { balance: Pick<TripBalanceApi, "get">; posts: Pick<TripPostApi, "list">; members: Pick<TripMembersApi, "list"> };
-type Ready = { kind: "ready"; balance: TripBalance; people: PhotoPeople; titles: ReadonlyMap<string, string> | undefined };
+export type TripBalanceScreenProps = { balance: Pick<TripBalanceApi, "get">; posts: Pick<TripPostApi, "list">; members: Pick<TripMembersApi, "list">;
+  /** Where the expenses and the transport costs come from; without it only the balance is shown. */
+  itinerary?: TripItineraryApi; timeZone?: string };
+/** `expenses` stays undefined while they could not be read: the balance does not depend on them. */
+type Ready = { kind: "ready"; balance: TripBalance; people: PhotoPeople; titles: ReadonlyMap<string, string> | undefined; expenses?: TripItineraryResponse; expensesFailed?: boolean };
 type LoadState = { kind: "loading" } | Ready | { kind: "error"; error: TripFailure };
 
 const currencyTitle: Record<ExpenseCurrency, string> = { ARS: "Pesos (ARS)", EUR: "Euros (EUR)", USD: "Dólares (USD)" };
@@ -29,15 +36,15 @@ const excerpt = (description: string | null) => {
 };
 
 /** El refresco fallido: solo cambia la primera frase; la promesa sobre lo que queda en pantalla es la misma para cualquier causa. */
-const refreshFailure = "No pudimos actualizar el balance.";
+const refreshFailure = "No pudimos actualizar los gastos.";
 const outdated = "Lo que ves puede estar desactualizado.";
 
-export function TripBalanceScreen({ balance, posts, members }: TripBalanceScreenProps) {
+export function TripBalanceScreen({ balance, posts, members, itinerary, timeZone }: TripBalanceScreenProps) {
   const { tripId } = useParams();
-  return <BalanceContent key={tripId} tripId={tripId} balance={balance} posts={posts} members={members} />;
+  return <BalanceContent key={tripId} tripId={tripId} balance={balance} posts={posts} members={members} itinerary={itinerary} timeZone={timeZone} />;
 }
 
-function BalanceContent({ tripId, balance, posts, members }: TripBalanceScreenProps & { tripId?: string }) {
+function BalanceContent({ tripId, balance, posts, members, itinerary, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: TripBalanceScreenProps & { tripId?: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
@@ -57,6 +64,7 @@ function BalanceContent({ tripId, balance, posts, members }: TripBalanceScreenPr
     if (!tripId) { setState({ kind: "error", error: { kind: "not-found" } }); return; }
     setState((current) => current.kind === "ready" ? current : { kind: "loading" });
     if (!silent) { setRefreshing(true); setRefreshError(undefined); }
+    const expensesRead = itinerary?.get(tripId).then((read) => read.ok ? read.value : undefined).catch(() => undefined);
     try {
       const result = await balance.get(tripId);
       if (mine !== generation.current) return;
@@ -67,13 +75,15 @@ function BalanceContent({ tripId, balance, posts, members }: TripBalanceScreenPr
       }
       const value = result.value;
       // Register mode shows no debts: it asks for the role only (to offer the configuration), not for memories.
-      const [people, titles] = await Promise.all([
-        loadPeople(members, tripId),
+      const [people, expenses, titles] = await Promise.all([
+        loadPeople(members, tripId), expensesRead,
         value.expenseMode === "register" || value.excludedExpenses.length === 0 ? Promise.resolve(undefined) : posts.list(tripId).then((list) => list.ok
           ? new Map(list.value.map((post): [string, string] => [post.id, excerpt(post.description)])) : undefined).catch(() => undefined),
       ]);
       if (mine !== generation.current) return;
-      setState({ kind: "ready", balance: value, people, titles });
+      // A failed read keeps the expenses that were already on screen.
+      setState((current) => { const shown = expenses ?? (current.kind === "ready" ? current.expenses : undefined);
+        return { kind: "ready", balance: value, people, titles, ...(shown ? { expenses: shown } : {}), expensesFailed: itinerary !== undefined && expenses === undefined }; });
       if (silent) setRefreshError(undefined);
     } catch {
       if (mine === generation.current) fail({ kind: "network" });
@@ -84,41 +94,48 @@ function BalanceContent({ tripId, balance, posts, members }: TripBalanceScreenPr
   useEffect(() => {
     void load();
     return () => { generation.current += 1; };
-  }, [tripId, balance, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tripId, balance, itinerary, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useTripRefresh(() => state.kind === "ready" ? load(true) : undefined);
   useRestorePosition(state.kind === "ready");
 
   const unavailable = state.kind === "error" && ["not-found", "forbidden"].includes(state.error.kind);
   const create = `/trips/${tripId}/memories/new`;
+  // With nothing spent there is nothing to total, list or settle: one invitation is enough.
+  const noExpenses = state.kind === "ready" && state.expenses !== undefined && tripExpensePosts(state.expenses).length === 0;
   return <main className="app-shell trips-shell itinerary-shell trip-balance">
     <PullToRefresh onRefresh={() => load()}>
     <div className="trips-panel">
-      <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
+      <div className="trip-shell-actions">
+        <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
+        {state.kind === "ready" ? <Button variant="quiet" className="trip-shell-refresh" onClick={() => { void load(); }}><Icon name="refresh" /><span className="ui-visually-hidden">Actualizar gastos</span></Button> : null}
+      </div>
       <header className="itinerary-header">
-        <h1 tabIndex={-1}>Balance</h1>
-        {state.kind === "ready" && state.balance.expenseMode === "register" ? null : <p>Saldos por persona y moneda, según los gastos completos del viaje.</p>}
+        <h1 tabIndex={-1}>Gastos</h1>
       </header>
-      {state.kind === "loading" ? <LoadingState label="Cargando balance…" /> : null}
+      {state.kind === "loading" ? <LoadingState label="Cargando gastos…" /> : null}
       {state.kind === "error" ? <div className="trips-state">
-        <Feedback variant="error">{unavailable ? "El balance de este viaje no está disponible para tu cuenta."
+        <Feedback variant="error">{unavailable ? "Los gastos de este viaje no están disponibles para tu cuenta."
           : state.error.kind === "unauthorized" ? "Tu sesión venció."
-          : networkNotice(state.error, "No pudimos cargar el balance. Revisá tu conexión e intentá nuevamente.")}</Feedback>
+          : networkNotice(state.error, "No pudimos cargar los gastos. Revisá tu conexión e intentá nuevamente.")}</Feedback>
         {state.error.kind === "unauthorized" ? <Link to="/login">Iniciar sesión</Link>
           : !unavailable ? <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button> : null}
       </div> : null}
       {state.kind === "ready" ? <>
-        {refreshing ? <LoadingState label="Actualizando balance…" /> : null}
+        {refreshing ? <LoadingState label="Actualizando gastos…" /> : null}
         {refreshError ? <Feedback variant="error">{refreshError}</Feedback> : null}
-        <div className="activity-detail balance-refresh"><Button variant="secondary" onClick={() => { void load(); }}>Actualizar balance</Button>
+        {state.expensesFailed ? <div className="trips-state"><Feedback variant="error">{state.expenses ? "No pudimos actualizar la lista de gastos." : "No pudimos cargar la lista de gastos."}</Feedback>
+          <Button variant="secondary" onClick={() => { void load(); }}>Reintentar</Button></div> : null}
+        {noExpenses ? <section className="trips-empty">
+          <p>Todavía no hay gastos. Se cargan desde un recuerdo.</p>
+          <Link className="ui-button" to={create}>Nuevo recuerdo</Link>
+        </section> : state.expenses ? <TripExpenseTotals itinerary={state.expenses} /> : null}
+        {state.balance.expenseMode === "balance" && !noExpenses ? <BalanceSections tripId={tripId ?? ""} ready={state} create={create} location={location} navigate={navigate} /> : null}
+        {state.expenses && !noExpenses ? <TripExpenseList itinerary={state.expenses} people={state.people} tripId={tripId ?? ""} timeZone={timeZone} /> : null}
+        {state.expenses ? <TransportCostSummary totals={state.expenses.transportCostTotals} transports={state.expenses.transports} destinations={state.expenses.destinations} /> : null}
+        <div className="balance-mode">
+          {state.balance.expenseMode === "register" ? <p className="itinerary-secondary">El balance está desactivado: no se calcula quién le debe a quién.</p> : null}
           {state.people.role === "admin" ? <Link className="trips-settings-link" to={`/trips/${tripId}/config`}>Configurar modo de gastos</Link> : null}
         </div>
-        {state.balance.expenseMode === "register"
-          ? <section className="trips-empty">
-            <p>Este viaje está en modo registro: no se calculan deudas ni compensaciones. Los gastos siguen registrados en cada recuerdo.</p>
-            <Link className="ui-button" to={`/trips/${tripId}/itinerary`}>Ver gastos del viaje</Link>
-            <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/memories`}>Ver recuerdos</Link>
-          </section>
-          : <BalanceSections tripId={tripId ?? ""} ready={state} create={create} location={location} navigate={navigate} />}
       </> : null}
     </div>
     </PullToRefresh>
@@ -138,7 +155,7 @@ function BalanceSections({ tripId, ready, create, location, navigate }: { tripId
     {balance.currencies.length === 0
       ? <section className="trips-empty">
         <p>Todavía no hay gastos completos para calcular un balance.</p>
-        <Link className="ui-button" to={create}>Nuevo recuerdo</Link>
+        {ready.expenses ? null : <Link className="ui-button" to={create}>Nuevo recuerdo</Link>}
       </section>
       : <p className="itinerary-secondary">Las compensaciones son sugerencias: la app no registra transferencias ni cobros.</p>}
     {balance.currencies.map(({ currency, expenseCount, balances, settlements }) => <section key={currency} className="activity-detail balance-currency" aria-labelledby={`balance-${currency}`}>

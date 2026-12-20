@@ -1,8 +1,6 @@
 /* Gastos, pagos y reparto y balance (DESIGN.md / prototipo). Todo con ámbito para ganar por especificidad sin tocar itinerary.css ni App.css. */
 
 /* Balance: una tarjeta por moneda, sin sumar ni convertir */
-.trip-balance .balance-refresh { justify-items: start; }
-.trip-balance .balance-refresh .trips-settings-link { display: inline-flex; align-items: center; min-height: 44px; }
 .trip-balance .balance-currency { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-card); background: var(--ui-color-surface); min-width: 0; }
 .trip-balance .balance-currency h2 { margin: 0; font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
 .trip-balance .balance-currency h3 { margin: 0; font-size: 1rem; line-height: 1.5rem; font-weight: 700; }
@@ -33,7 +31,6 @@
 /* La forma del reparto («Resto en partes iguales») necesita el ancho completo: en media columna se cortaba. */
 .expense-split .expense-split__row > select:not(:has(+ input)) { grid-column: 1 / -1; }
 .expense-split .expense-split__row > select:not(:has(+ input)) ~ .ui-button { grid-column: 2; }
-.trip-balance .trips-panel > section + section { margin-top: 16px; }
 .expense-split .expense-split__row > .itinerary-secondary { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .expense-split .expense-split__row .ui-field__error { grid-column: 1 / -1; }
 .expense-split .expense-split__row .ui-button { grid-column: 1 / -1; justify-self: end; min-height: 44px; }
@@ -50,8 +47,20 @@
 .post-composer #post-expense-summary { font-size: 1rem; line-height: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .expense-date { display: inline-block; font-variant-numeric: tabular-nums; }
 
-/* Gastos del viaje y gastos fuera del itinerario */
-.itinerary-trip-expenses .ui-button { display: inline-flex; justify-self: start; justify-content: flex-start; max-width: 100%; text-align: left; }
-section.itinerary-outside-expenses .itinerary-outside-expenses__item { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--ui-color-border); }
-section.itinerary-outside-expenses .itinerary-outside-expenses__item p { margin: 0; }
-section.itinerary-outside-expenses .itinerary-outside-expenses__item .itinerary-post-expense { display: grid; gap: 4px; }
+/* Gastos del viaje: total, detalle y costo de transporte en la misma pantalla del balance. */
+.trip-balance .trips-panel > section, .trip-balance .balance-mode { margin-top: 24px; }
+.trip-balance .trips-panel > section.balance-currency, .trip-balance .trips-panel > section.balance-pending { margin-top: 16px; }
+.trip-expenses h2, .trip-balance .transport-cost-summary h2 { margin: 0; font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
+.trip-expenses { gap: 8px; }
+.trip-balance .transport-cost-summary { display: grid; gap: 8px; }
+.trip-balance .transport-cost-summary p { margin: 0; line-height: 1.45; }
+.trip-expenses .itinerary-posts { margin-top: 0; }
+.trip-expense { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; min-height: 44px; color: var(--ui-color-text); text-decoration: none; }
+.trip-expense:hover .trip-expense__title { color: var(--ui-color-brand); }
+.trip-expense:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.trip-expense__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.5rem; }
+.trip-expense__amount { text-align: right; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.trip-expense .itinerary-secondary { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.balance-mode { display: grid; justify-items: start; gap: 4px; }
+.balance-mode p { margin: 0; }
+.balance-mode .trips-settings-link { display: inline-flex; align-items: center; min-height: 44px; }

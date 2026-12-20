@@ -3,20 +3,16 @@ import { Link, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, LoadingState, Modal, TextField, Icon } from "../components/index.js";
-import { TransportCostSummary } from "./TransportCostSummary.js";
-import type { TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
 import { TransportSection } from "./TransportSection.js";
 import type { TransportSaveCoordinator } from "./TransportForm.js";
 import type { JourneyDestination, JourneyTransport, TransportDirection, TripJourneyApi } from "./trip-journey-api.js";
 import type { TripDetail, TripManagementApi } from "./trip-management-api.js";
 
 const journeyLoadFailure = "No pudimos cargar los destinos y transportes.";
-const costsFailure = "No pudimos cargar los totales de costo de transporte.";
 const addDestinationFailure = "No pudimos agregar el destino. Intentá nuevamente.";
 const deleteDestinationFailure = "No pudimos eliminar el destino. Intentá nuevamente.";
 
-/** `itinerary` is optional: it only supplies the transport cost totals, which the server computes per currency. */
-type Props = { trips: Pick<TripManagementApi, "get">; journey: TripJourneyApi; itinerary?: TripItineraryApi };
+type Props = { trips: Pick<TripManagementApi, "get">; journey: TripJourneyApi };
 
 const destinationTimestamp = (transport: JourneyTransport) =>
   Date.parse(transport.direction === "outbound" ? transport.arrivalAt : transport.departureAt);
@@ -44,7 +40,7 @@ const validationContext = (destinationId: string, direction: TransportDirection,
   };
 };
 
-export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
+export function TripJourneyScreen({ trips, journey }: Props) {
   const { tripId } = useParams();
   const [trip, setTrip] = useState<TripDetail>();
   const [destinations, setDestinations] = useState<JourneyDestination[]>([]);
@@ -52,9 +48,6 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
   const confirmedJourney = useRef<{ destinations: JourneyDestination[]; transports: Record<string, JourneyTransport[]> }>({
     destinations: [], transports: {},
   });
-  const [costs, setCosts] = useState<TripItineraryResponse>();
-  const [costsFailed, setCostsFailed] = useState<string>();
-  const costsRequest = useRef(0);
   const [savingTransport, setSavingTransport] = useState(false);
   const savingTransportRef = useRef(false);
   const [loading, setLoading] = useState(true);
@@ -68,19 +61,6 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
   const deletingRef = useRef(false);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleteMessage, setDeleteMessage] = useState("");
-
-  // Totals are a complement: a failure never blocks the destinations and transports, and the last answer wins.
-  const loadCosts = useCallback(async () => {
-    if (!itinerary || !tripId) return;
-    const request = ++costsRequest.current;
-    try {
-      const result = await itinerary.get(tripId);
-      if (request !== costsRequest.current) return;
-      if (result.ok) { setCosts(result.value); setCostsFailed(undefined); } else setCostsFailed(networkNotice(result.error, costsFailure));
-    } catch {
-      if (request === costsRequest.current) setCostsFailed(costsFailure);
-    }
-  }, [itinerary, tripId]);
 
   const load = useCallback(async () => {
     if (!tripId) { setLoadError("No encontramos este viaje."); setLoading(false); return; }
@@ -108,13 +88,12 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
       confirmedJourney.current = { destinations: ordered, transports: loadedTransports };
       setDestinations(ordered);
       setTransports(loadedTransports);
-      void loadCosts();
     } catch {
       setLoadError(journeyLoadFailure);
     } finally {
       setLoading(false);
     }
-  }, [tripId, trips, journey, loadCosts]);
+  }, [tripId, trips, journey]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -193,7 +172,6 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
     // Publish the confirmed response before releasing the save lock, even if React has not rendered yet.
     confirmedJourney.current = { ...confirmedJourney.current, transports: updated };
     setTransports(updated);
-    void loadCosts();
   };
 
   const saveCoordinator: TransportSaveCoordinator = {
@@ -260,12 +238,6 @@ export function TripJourneyScreen({ trips, journey, itinerary }: Props) {
                 <Button variant="secondary" type="submit" loading={adding} disabled={deleting}>Agregar destino</Button>
               </form>
             </section>
-            {costs ? <TransportCostSummary totals={costs.transportCostTotals} transports={costs.transports}
-              destinations={costs.destinations} headingLevel={2} /> : null}
-            {costsFailed && costs ? <p data-transport-costs-stale role="status">Los totales pueden estar desactualizados.{" "}
-              <Button variant="secondary" onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
-            {costsFailed && !costs ? <p data-transport-costs-unavailable>{costsFailed}{" "}
-              <Button variant="secondary" onClick={() => void loadCosts()}>Reintentar totales</Button></p> : null}
           </>
         ) : null}
         <Modal isOpen={deleteTarget !== undefined} title="Eliminar destino" loading={deleting} error={deleteError}

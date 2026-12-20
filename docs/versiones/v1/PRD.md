@@ -279,7 +279,8 @@ Cada día muestra:
 - **Itinerario / Diario / Grupo** son pestañas del mismo Trip, con cabecera y selección consistentes, no páginas de listado independientes. Diario conserva sus pestañas **Recuerdos / Fotos** al cambiar entre ambas. En los textos de la app un post se llama siempre «recuerdo» y el que nace de otro, «continuación».
 - **Viajes / Avisos / Perfil** forman la barra inferior, visible solo en esas tres pantallas; dentro de un viaje mandan sus propias pestañas. «Cerrar sesión» está en Perfil. Avisos muestra un punto cuando hay alguno posterior al último visto por esa cuenta en ese dispositivo; abrirlos lo apaga y no cambia participaciones ni la marca «Modificado».
 - Mis viajes ordena los activos: primero los que ya empezaron (con el distintivo «En curso»), después los próximos por fecha y al final los que no tienen fechas. Los finalizados van del más reciente al más antiguo.
-- El itinerario muestra primero el destino, los días y los planes; los gastos y costos del viaje, el calendario y la exportación van después.
+- El itinerario muestra primero el destino, los días y los planes, con el total gastado cada día; el calendario y la exportación van después.
+- **Gastos** reúne en una sola pantalla, en ambos modos, el total gastado por moneda, todos los gastos del viaje (también los de fuera del itinerario) y el costo de transporte por persona. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
 - Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
 - El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
 - Destinos y transportes muestra cada tramo resumido y abre su formulario al agregar o editar.
@@ -465,7 +466,7 @@ Dentro de cada día del itinerario se muestran:
 2. Posts independientes publicados ese día, ordenados cronológicamente, siempre que el día exista en el itinerario.
 3. En días de tránsito: recuerdos del transporte correspondiente. El detalle del transporte permite consultar todos sus recuerdos, incluidos los publicados después.
 
-El diario es la vista completa de publicaciones; el itinerario es una proyección de planes y recuerdos. Los gastos se atribuyen al día de la actividad vinculada, incluida la actividad raíz de una cadena. Sin actividad, se atribuyen al día de publicación. La fecha original del post no cambia; el registro de gastos distingue fecha del gasto y publicación cuando difieren. Los gastos fuera del itinerario permanecen consultables desde el resumen del Trip. Cambiar o eliminar la actividad raíz recalcula esta proyección, sin modificar los importes ni la fecha original del post.
+El diario es la vista completa de publicaciones; el itinerario es una proyección de planes y recuerdos. Los gastos se atribuyen al día de la actividad vinculada, incluida la actividad raíz de una cadena. Sin actividad, se atribuyen al día de publicación. La fecha original del post no cambia; el registro de gastos distingue fecha del gasto y publicación cuando difieren. Los gastos fuera del itinerario permanecen consultables desde **Gastos**. Cambiar o eliminar la actividad raíz recalcula esta proyección, sin modificar los importes ni la fecha original del post.
 
 ---
 
@@ -511,7 +512,7 @@ Los pagos y partes de quien salió o fue expulsado se conservan a su nombre, ide
 
 #### Costo de transportes
 
-El resumen del Trip muestra el costo por persona de cada transporte (`costPerPerson`) como referencia de planificación. No es un gasto de un post ni entra en el balance. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
+La pantalla **Gastos** muestra el costo por persona de cada transporte (`costPerPerson`) como referencia de planificación. No es un gasto de un post ni entra en el balance. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
 
 #### Modos (configurables por Trip)
 
@@ -523,7 +524,7 @@ El resumen del Trip muestra el costo por persona de cada transporte (`costPerPer
 **Modo balance**
 - Además del registro, el sistema calcula quién le debe cuánto a quién.
 - Se puede activar en cualquier momento sin perder los registros anteriores.
-- Vista de resumen de balance accesible desde el Trip.
+- El balance se ve en la pantalla **Gastos** del Trip.
 - Las compensaciones sugeridas comparan pagos realizados con partes acordadas, por moneda. Se muestran como «persona A le debe a persona B», sin ejecutar transferencias ni marcar cobros realizados. Los registros anteriores que no tengan moneda, pagos o reparto completos aparecen como gastos por completar.
 
 ---

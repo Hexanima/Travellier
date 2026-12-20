@@ -35,15 +35,12 @@
 .itinerary-post-description { white-space: pre-wrap; }
 .itinerary-item-content .itinerary-post-expense { display: grid; gap: 4px; margin-top: 12px; }
 .itinerary-post-expense span { font-size: .875rem; }
-.itinerary-expenses { display: grid; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--ui-color-border); }
+.itinerary-expenses { display: grid; gap: 4px; padding: 16px 0 0; }
+.itinerary-days ~ :is(.ics-export, .calendar-sync) { margin-top: 24px; }
 .itinerary-expenses p { margin: 0; line-height: 1.45; }
 .itinerary-expenses span { display: block; color: var(--ui-color-muted); font-size: .875rem; margin-top: 4px; }
 .itinerary-expense-total strong { font-size: 1.25rem; }
 .itinerary-expenses .itinerary-expense-total span { display: inline; margin-top: 0; }
-.itinerary-trip-expenses, .itinerary-outside-expenses { display: grid; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--ui-color-border); }
-.itinerary-trip-expenses p, .itinerary-outside-expenses p { margin: 0; line-height: 1.45; }
-.itinerary-trip-expenses .itinerary-expense-total, .itinerary-outside-expenses > .itinerary-expense-total { text-align: left; }
-.itinerary-outside-expenses:focus { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .itinerary-shell ::selection { color: var(--ui-color-accent-contrast); background: var(--ui-color-brand); }
 .activity-create.ui-button { width: 100%; margin-top: 12px; }
 .activity-title.ui-button, .transport-title.ui-button { min-height: 44px; justify-content: flex-start; border: 0; background: transparent; color: var(--ui-color-text); font-size: inherit; line-height: inherit; font-weight: inherit; padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }

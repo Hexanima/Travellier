@@ -51,7 +51,7 @@ describe("Itinerario: jerarquía y agrupación (T153)", () => {
     const links = Array.from(actions.querySelectorAll("a"));
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Destinos y transportes", `/trips/${tripId}/journey`],
-      ["Balance", `/trips/${tripId}/balance`],
+      ["Gastos", `/trips/${tripId}/balance`],
     ]);
     for (const link of links) {
       expect(link.classList.contains("ui-button")).toBe(true);

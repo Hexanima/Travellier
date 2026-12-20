@@ -183,9 +183,9 @@ describe("itinerary screen", () => {
   });
   it("links to the balance from the header whatever the expense mode (it lives in the itinerary panel)", async () => {
     const { container } = await render(vi.fn().mockResolvedValue({ ok: true, value: fixture() }));
-    expect(container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Balance");
+    expect(container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Gastos");
     const empty = await render(vi.fn().mockResolvedValue({ ok: true, value: { ...fixture(), days: [], activities: [], posts: [], transports: [] } }));
-    expect(empty.container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Balance");
+    expect(empty.container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Gastos");
   });
   it("shows loading until the aggregate resolves", async () => {
     let resolve: (value: unknown) => void = () => undefined;
