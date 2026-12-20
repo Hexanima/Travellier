@@ -4,7 +4,6 @@ export * from "./expel-trip-participant.js";
 export * from "./leave-trip.js";
 export * from "./list-trip-members.js";
 export * from "./manage-trips.js";
-export * from "./public-trips.js";
 export * from "./save-transport.js";
 export * from "./manage-journey.js";
 export * from "./manage-lodgings.js";

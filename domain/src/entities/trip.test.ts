@@ -15,7 +15,7 @@ const membershipId = id("507f1f77bcf86cd799439012");
 const createdAt = new Date("2026-09-24T12:00:00.000Z");
 
 describe("createTripWithAdmin", () => {
-  it("creates a private trip and makes its creator an admin", () => {
+  it("creates a trip and makes its creator an admin", () => {
     const result = createTripWithAdmin({
       tripId,
       creatorMembershipId: membershipId,
@@ -32,7 +32,6 @@ describe("createTripWithAdmin", () => {
           id: tripId,
           name: "Patagonia",
           description: null,
-          visibility: "private",
           inviteCode: "VIAJE-X7K2",
           expenseMode: "register",
           ownerId: creatorId,
@@ -58,7 +57,7 @@ describe("createTripWithAdmin", () => {
     expect(result.value.creatorMembership).toMatchObject({ userId: result.value.trip.ownerId, role: "admin" });
   });
 
-  it("keeps visibility, expense mode and description without a voting setting", () => {
+  it("keeps the expense mode and description, without voting nor visibility settings", () => {
     const result = createTripWithAdmin({
       tripId,
       creatorMembershipId: membershipId,
@@ -67,7 +66,6 @@ describe("createTripWithAdmin", () => {
       description: "Ruta de los lagos",
       inviteCode: "VIAJE-X7K2",
       createdAt,
-      visibility: "public",
       expenseMode: "balance",
     });
 
@@ -76,12 +74,12 @@ describe("createTripWithAdmin", () => {
       value: {
         trip: {
           description: "Ruta de los lagos",
-          visibility: "public",
           expenseMode: "balance",
         },
       },
     });
     if (result.ok) expect(result.value.trip).not.toHaveProperty("votingEnabled");
+    if (result.ok) expect(result.value.trip).not.toHaveProperty("visibility");
   });
 
   it("rejects an empty trip name", () => {
@@ -116,10 +114,8 @@ describe("createTripWithAdmin", () => {
     });
   });
 
-  it.each([
-    ["visibility", "friends"],
-    ["expenseMode", "split"],
-  ])("rejects an invalid %s", (field, value) => {
+  it("rejects an invalid expense mode", () => {
+    const field = "expenseMode", value = "split";
     const input = {
       tripId,
       creatorMembershipId: membershipId,

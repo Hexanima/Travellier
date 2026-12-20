@@ -14,8 +14,8 @@ const tripId = "507f191e810c19729de860ea";
 const first = { id: "507f1f77bcf86cd799439013", tripId, name: "Bariloche", order: 1, createdAt: "2026-09-24T12:00:00.000Z", hasRecords: false };
 const second = { id: "507f1f77bcf86cd799439015", tripId, name: "Córdoba", order: 2, createdAt: "2026-09-24T12:00:00.000Z", hasRecords: false };
 const third = { ...second, id: "507f1f77bcf86cd799439021", name: "Carlos Paz", order: 3 };
-const trip = { kind: "member", id: tripId, name: "Patagonia", description: null,
-  primaryDestination: { name: "Bariloche" }, visibility: "private", inviteCode: "VIAJE-X7K2",
+const trip = { id: tripId, name: "Patagonia", description: null,
+  primaryDestination: { name: "Bariloche" }, inviteCode: "VIAJE-X7K2",
   expenseMode: "register" };
 const roots: ReturnType<typeof createRoot>[] = [];
 afterEach(async () => {
@@ -376,13 +376,6 @@ describe("TripJourneyScreen", () => {
     expect(Array.from(container.querySelectorAll("h2")).map((heading) => heading.textContent)).toEqual([
       "Bariloche", "Córdoba", "Agregar destino",
     ]);
-  });
-
-  it("does not expose forms to a non-member public preview", async () => {
-    const { container, listDestinations } = await render({ trip: { ...trip, kind: "public" } });
-    expect(container.textContent).toContain("integrantes");
-    expect(container.querySelector("form")).toBeNull();
-    expect(listDestinations).not.toHaveBeenCalled();
   });
 
   it("offers retry when loading destinations fails", async () => {

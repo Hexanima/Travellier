@@ -18,8 +18,6 @@ import {
   type RevokeSessionPayload,
   type JoinTripByCodePayload,
   type JoinTripByCodeResult,
-  type JoinPublicTripPayload,
-  type ListPublicTripsPayload,
   type ResolveTripInvitationPayload,
   type CreateTripPayload,
   type GetTripPayload,
@@ -27,12 +25,10 @@ import {
   type UpdateTripConfigurationPayload,
   type TripListItem,
   type TripView,
-  type TripDetail,
   type TripItinerary,
   type GetTripItineraryPayload,
   type GetTripBalancePayload,
   type TripBalance,
-  type PublicTripPreview,
   type TripMemberSummary,
   type ListTripMembersPayload,
   type ExpelTripParticipantPayload,
@@ -215,13 +211,11 @@ export interface TripApi extends TripInvitationApi {
   updateActivity?: (payload: UpdateTripActivityPayload) => AsyncResult<UpdateTripActivityResult>;
   deleteActivity?: (payload: ActivityDetailPayload) => AsyncResult<void>;
   create?: (payload: CreateTripPayload) => AsyncResult<TripView>;
-  get?: (payload: GetTripPayload) => AsyncResult<TripDetail>;
+  get?: (payload: GetTripPayload) => AsyncResult<TripView>;
   delete?: (payload: DeleteTripPayload) => AsyncResult<void>;
   getItinerary?: (payload: GetTripItineraryPayload) => AsyncResult<TripItinerary>;
   getBalance?: (payload: GetTripBalancePayload) => AsyncResult<TripBalance>;
   list?: (payload: ListUserTripsPayload) => AsyncResult<TripListItem[]>;
-  listPublic?: (payload: ListPublicTripsPayload) => AsyncResult<PublicTripPreview[]>;
-  joinPublic?: (payload: JoinPublicTripPayload) => AsyncResult<JoinTripByCodeResult>;
   updateConfiguration?: (payload: UpdateTripConfigurationPayload) => AsyncResult<TripView>;
   listMembers?: (payload: ListTripMembersPayload) => AsyncResult<TripMemberSummary[]>;
   expelMember?: (payload: ExpelTripParticipantPayload) => AsyncResult<void>;
@@ -469,15 +463,9 @@ const createTripPayload = (payload: Record<string, unknown>): Omit<CreateTripPay
 };
 
 const configurationPayload = (payload: Record<string, unknown>): Omit<UpdateTripConfigurationPayload, "authenticatedUserId" | "tripId"> | undefined => {
-  const hasVisibility = Object.hasOwn(payload, "visibility");
   const hasExpense = Object.hasOwn(payload, "expenseMode");
-  if ((!hasVisibility && !hasExpense) ||
-    (hasVisibility && !isString(payload.visibility)) ||
-    (hasExpense && !isString(payload.expenseMode))) return undefined;
-  return {
-    ...(hasVisibility ? { visibility: payload.visibility as UpdateTripConfigurationPayload["visibility"] } : {}),
-    ...(hasExpense ? { expenseMode: payload.expenseMode as UpdateTripConfigurationPayload["expenseMode"] } : {}),
-  };
+  if (!hasExpense || !isString(payload.expenseMode)) return undefined;
+  return { expenseMode: payload.expenseMode as UpdateTripConfigurationPayload["expenseMode"] };
 };
 
 const destinationUpdatePayload = (payload: Record<string, unknown>): Pick<UpdateJourneyDestinationPayload, "name" | "order"> | undefined => {
@@ -796,23 +784,6 @@ export const handleApiRequest = async (
     if (dependencies.trips?.list === undefined) return unavailableResponse();
     const result = await dependencies.trips.list({ authenticatedUserId: request.authenticatedUserId });
     return result.ok ? jsonResponse(200, { trips: result.value }) : errorResponse(result.error);
-  }
-
-  if (request.method === "GET" && request.url === "/trips/public") {
-    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
-    if (dependencies.trips?.listPublic === undefined) return unavailableResponse();
-    const result = await dependencies.trips.listPublic({ authenticatedUserId: request.authenticatedUserId });
-    return result.ok ? jsonResponse(200, { trips: result.value }) : errorResponse(result.error);
-  }
-
-  const publicJoinMatch = request.url?.match(/^\/trips\/([^/?]+)\/join$/);
-  if (request.method === "POST" && publicJoinMatch) {
-    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
-    const tripId = createObjectId(publicJoinMatch[1] ?? "");
-    if (!tripId.ok) return invalidRequestResponse();
-    if (dependencies.trips?.joinPublic === undefined) return unavailableResponse();
-    const result = await dependencies.trips.joinPublic({ authenticatedUserId: request.authenticatedUserId, tripId: tripId.value });
-    return result.ok ? jsonResponse(200, result.value) : errorResponse(result.error);
   }
 
   const itineraryMatch = request.url?.match(/^\/trips\/([^/?]+)\/itinerary$/);

@@ -43,7 +43,6 @@ import { TripItineraryScreen } from './trips/TripItineraryScreen.js'
 import { createTripItineraryApi, type TripItineraryApi } from './trips/trip-itinerary-api.js'
 import { createTripActivityApi, type TripActivityApi } from './trips/trip-activity-api.js'
 import { createTripParticipationApi, type TripParticipationApi } from './trips/trip-participation-api.js'
-import { PublicTripConfirmationScreen, TripExploreScreen } from './trips/TripExploreScreen.js'
 import { TripJoinScreen } from './trips/TripJoinScreen.js'
 import { TripMembersScreen } from './trips/TripMembersScreen.js'
 import { CreateTripScreen, TripsListScreen } from './trips/TripScreens.js'
@@ -321,8 +320,6 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   }), [activeItinerary])
   const tripManagement = useMemo<TripManagementApi>(() => ({
     list: activeTrips?.list ?? (async () => ({ ok: false, error: { kind: 'server' } })),
-    listPublic: activeTrips?.listPublic ?? (async () => ({ ok: false, error: { kind: 'server' } })),
-    joinPublic: activeTrips?.joinPublic ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     create: activeTrips?.create ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     get: activeTrips?.get ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     deleteTrip: activeTrips?.deleteTrip ?? (async () => ({ ok: false, error: { kind: 'server' } })),
@@ -498,16 +495,6 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/trips/join" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
             <TripJoinScreen />
-          </TripRoute>
-        } />
-        <Route path="/trips/explore" element={
-          <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripExploreScreen trips={tripManagement} />
-          </TripRoute>
-        } />
-        <Route path="/trips/explore/:tripId" element={
-          <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <PublicTripConfirmationScreen trips={tripManagement} />
           </TripRoute>
         } />
         <Route path="/trips/:tripId/config" element={

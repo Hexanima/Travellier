@@ -13,7 +13,6 @@ import {
   type TripCreationRecord,
   type TripDestination,
   type TripListItem,
-  type PublicTripPreview,
   type TripManagementPort,
   type TripView,
 } from "app-domain";
@@ -46,7 +45,6 @@ const tripDocument = (trip: Trip): TripDocument => ({
   _id: new MongoObjectId(trip.id),
   name: trip.name,
   description: trip.description,
-  visibility: trip.visibility,
   inviteCode: trip.inviteCode,
   expenseMode: trip.expenseMode,
   ownerId: new MongoObjectId(trip.ownerId),
@@ -83,7 +81,6 @@ const toBaseView = (trip: TripDocument): Trip => {
     id: domainId(trip._id),
     name: trip.name,
     description: trip.description,
-    visibility: trip.visibility,
     inviteCode: trip.inviteCode,
     expenseMode: trip.expenseMode,
     ownerId: domainId(trip.ownerId),
@@ -103,14 +100,6 @@ type TransportEntry = { destinationId?: unknown; direction?: unknown; departureA
 const toListView = (trip: TripDocument, destination: DestinationDocument | undefined): Omit<TripListItem, "startAt" | "endAt"> => ({
   ...toBaseView(trip),
   primaryDestination: destination === undefined ? null : toDestination(destination),
-});
-
-const toPublicPreview = (trip: TripDocument, destination: DestinationDocument): PublicTripPreview => ({
-  id: domainId(trip._id),
-  name: trip.name,
-  description: trip.description,
-  visibility: "public",
-  primaryDestination: { name: destination.name },
 });
 
 const unknownError = () => new UnknownError("Trip database operation failed.");
@@ -156,14 +145,7 @@ export const createMongoTripManagementRepository = (database: Db): TripManagemen
       try {
         const mongoTripId = new MongoObjectId(tripId);
         const member = await members.findOne({ tripId: mongoTripId, userId: new MongoObjectId(userId) }, { projection: { _id: 1 } });
-        if (member === null) {
-          const publicTrip = await trips.findOne(
-            { _id: mongoTripId, visibility: "public" },
-            { projection: { _id: 1, name: 1, description: 1, visibility: 1 } },
-          );
-          if (publicTrip === null) return ok(undefined);
-          return ok(toPublicPreview(publicTrip, await findDestination(mongoTripId)));
-        }
+        if (member === null) return ok(undefined);
         const trip = await trips.findOne({ _id: mongoTripId });
         if (trip === null) return ok(undefined);
         return ok(toView(trip, await findDestination(mongoTripId)));
@@ -211,27 +193,6 @@ export const createMongoTripManagementRepository = (database: Db): TripManagemen
           return { ...toListView(trip, primary), startAt: derived.startAt, endAt: derived.endAt };
         });
         return ok(items);
-      } catch {
-        return err(unknownError());
-      }
-    },
-    listPublic: async () => {
-      try {
-        const documents = await trips.find(
-          { visibility: "public" },
-          { projection: { _id: 1, name: 1, description: 1, visibility: 1 } },
-        ).sort({ createdAt: -1, _id: -1 }).toArray();
-        if (documents.length === 0) return ok([]);
-        const primaryDestinations = await destinations.find(
-          { tripId: { $in: documents.map((trip) => trip._id) }, order: 1 },
-          { projection: { tripId: 1, name: 1 } },
-        ).toArray();
-        const destinationByTrip = new Map(primaryDestinations.map((destination) => [destination.tripId.toHexString(), destination]));
-        return ok(documents.map((trip) => {
-          const destination = destinationByTrip.get(trip._id.toHexString());
-          if (destination === undefined) throw new Error("Trip has no primary destination.");
-          return toPublicPreview(trip, destination);
-        }));
       } catch {
         return err(unknownError());
       }

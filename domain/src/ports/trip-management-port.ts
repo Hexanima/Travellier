@@ -1,6 +1,6 @@
 import type { TripDestination } from "../entities/trip-destination.js";
 import type { TripMember, TripRole } from "../entities/trip-member.js";
-import type { Trip, TripExpenseMode, TripVisibility } from "../entities/trip.js";
+import type { Trip, TripExpenseMode } from "../entities/trip.js";
 import type { TaggedError } from "../types/error.js";
 import type { AsyncResult } from "../types/result.js";
 import type { ObjectId } from "../value-objects/object-id.js";
@@ -17,16 +17,6 @@ export type TripListItem = Omit<TripView, "primaryDestination"> & {
   endAt: Date | null;
 };
 
-export interface PublicTripPreview {
-  id: ObjectId;
-  name: string;
-  description: string | null;
-  visibility: "public";
-  primaryDestination: { name: string };
-}
-
-export type TripDetail = TripView | PublicTripPreview;
-
 export interface TripCreationRecord {
   trip: Trip;
   creatorMembership: TripMember;
@@ -34,15 +24,14 @@ export interface TripCreationRecord {
 }
 
 export interface TripConfigurationUpdate {
-  visibility?: TripVisibility;
   expenseMode?: TripExpenseMode;
 }
 
 export interface TripManagementPort<TError extends TaggedError = TaggedError> {
   createWithAdminAndDestination: (record: TripCreationRecord) => AsyncResult<void, TError>;
-  findByIdForViewer: (tripId: ObjectId, userId: ObjectId) => AsyncResult<TripDetail | undefined, TError>;
+  /** Undefined for a missing Trip and for somebody who is not a member: both look the same. */
+  findByIdForViewer: (tripId: ObjectId, userId: ObjectId) => AsyncResult<TripView | undefined, TError>;
   listForMember: (userId: ObjectId) => AsyncResult<TripListItem[], TError>;
-  listPublic: () => AsyncResult<PublicTripPreview[], TError>;
   findMemberRole: (tripId: ObjectId, userId: ObjectId) => AsyncResult<TripRole | undefined, TError>;
   updateConfigurationForMember: (
     tripId: ObjectId,

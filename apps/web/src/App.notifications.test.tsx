@@ -340,7 +340,7 @@ describe("App opening notices from a push", () => {
     expect(pathOf()).toBe("/trips");
   });
 
-  const memberTrip = { kind: "member", id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, visibility: "private", inviteCode: "VIAJE-X7K2", expenseMode: "register" };
+  const memberTrip = { id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, inviteCode: "VIAJE-X7K2", expenseMode: "register" };
   const me = { id: itineraryId(40), userId: itineraryId(20), name: "Nico", role: "admin", isOwner: true, joinedAt: at };
   const memberApis = (get: ReturnType<typeof vi.fn>): Partial<AppProps> => ({
     trips: { list: vi.fn().mockResolvedValue({ ok: true, value: [] }), get } as never,

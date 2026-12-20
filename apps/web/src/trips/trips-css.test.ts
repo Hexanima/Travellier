@@ -112,16 +112,6 @@ describe("Crear, configurar y unirse", () => {
     expect(name).toContain("line-height: 1.25rem");
     expect(name).toContain("color: var(--ui-color-muted)");
   });
-  it("la vista pública es tarjeta de marca con radio card, padding 24 y descripción on-brand-muted", () => {
-    const preview = ruleBody(app, ".trip-form-panel .trip-public-preview");
-    expect(preview).toContain("background: var(--ui-color-brand)");
-    expect(preview).toContain("color: var(--ui-color-accent-contrast)");
-    expect(preview).toContain("border-radius: var(--ui-radius-card)");
-    expect(preview).toContain("padding: 24px");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .trips-description")).toContain("color: var(--ui-color-on-brand-muted)");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .trips-destination")).toContain("color: var(--ui-color-on-brand-muted)");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .ui-button")).toContain("width: 100%");
-  });
   it("la unión por link usa un panel propio con botón de ancho completo", () => {
     expect(ruleBody(app, ".invite-panel .ui-button")).toContain("width: 100%");
   });
@@ -230,7 +220,7 @@ describe("invariantes y reglas compartidas", () => {
       expect(rule.body).toContain("var(--ui-color-focus)");
       expect(rule.body).toContain("outline-offset: 3px");
       // Sobre la tarjeta de marca el contorno solo no contrasta: un anillo accent-contrast lo separa.
-      if (rule.selector.includes(".trip-public-preview")) expect(rule.body).toContain("box-shadow: 0 0 0 3px var(--ui-color-accent-contrast)");
+      if (rule.selector.includes(".trips-item--ongoing")) expect(rule.body).toContain("box-shadow: 0 0 0 3px var(--ui-color-accent-contrast)");
     }
   });
   it("la insignia de rol no depende de contenido generado: el texto acompaña siempre", () => {

@@ -82,7 +82,7 @@ describe("Mis viajes: fechas derivadas de los transportes", () => {
     expect(json(response).trips).toMatchObject([{ id: created.id, primaryDestination: null, startAt: null, endAt: null }]);
   });
 
-  it("does not list a foreign trip and does not widen the detail or public preview", async () => {
+  it("does not list a foreign trip and does not widen the detail", async () => {
     const created = json(await request(actor, "POST", "/trips", { name: "Fechas", primaryDestination: "Córdoba" })).trip;
     const base = `/trips/${created.id}/destinations/${created.primaryDestination.id}/transports`;
     await request(actor, "POST", base, transport("outbound", "2026-10-01T08:00:00.000Z", "2026-10-01T11:00:00.000Z"));
@@ -90,13 +90,5 @@ describe("Mis viajes: fechas derivadas de los transportes", () => {
 
     expect(json(await request(actor, "GET", `/trips/${created.id}`)).trip).not.toHaveProperty("startAt");
     expect(json(await request(actor, "GET", `/trips/${created.id}`)).trip).not.toHaveProperty("endAt");
-    await request(actor, "PATCH", `/trips/${created.id}/config`, { visibility: "public" });
-    const preview = json(await request(outsider, "GET", `/trips/${created.id}`)).trip;
-    expect(preview).not.toHaveProperty("startAt");
-    expect(preview).not.toHaveProperty("endAt");
-    for (const trip of json(await request(outsider, "GET", "/trips/public")).trips) {
-      expect(trip).not.toHaveProperty("startAt");
-      expect(trip).not.toHaveProperty("endAt");
-    }
   });
 });

@@ -12,9 +12,7 @@ import {
   getTripItinerary,
   getTripBalance,
   listTripMembers,
-  listPublicTrips,
   listUserTrips,
-  joinPublicTrip,
   updateTripConfiguration,
   createJourneyDestination,
   listJourneyDestinations,
@@ -65,7 +63,6 @@ import {
 import type { TripApi } from "../app.js";
 import { createMongoTripManagementRepository } from "../adapters/mongodb/trip-management-repository.js";
 import { createMongoTripMemberRepository } from "../adapters/mongodb/trip-member-repository.js";
-import { createMongoTripInvitationRepositories } from "../adapters/mongodb/trip-invitation-repositories.js";
 import { createMongoTripJourneyRepository } from "../adapters/mongodb/trip-journey-repository.js";
 import { createMongoTripItineraryQueryRepository } from "../adapters/mongodb/trip-itinerary-query-repository.js";
 import { createMongoTripBalanceQueryRepository } from "../adapters/mongodb/trip-balance-query-repository.js";
@@ -102,7 +99,6 @@ export interface TripApiOptions {
 export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): TripApi => {
   const trips = createMongoTripManagementRepository(database);
   const members = createMongoTripMemberRepository(database);
-  const publicJoinMembers = createMongoTripInvitationRepositories(database).members;
   const journeys = createMongoTripJourneyRepository(database);
   const itinerary = createMongoTripItineraryQueryRepository(database);
   const balance = createMongoTripBalanceQueryRepository(database);
@@ -159,8 +155,6 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
     getItinerary: (payload) => getTripItinerary.execute({ members, itinerary }, payload),
     getBalance: (payload) => getTripBalance.execute({ balance }, payload),
     list: (payload) => listUserTrips.execute({ trips }, payload),
-    listPublic: (payload) => listPublicTrips.execute({ trips }, payload),
-    joinPublic: (payload) => joinPublicTrip.execute({ members: publicJoinMembers, now: () => new Date() }, payload),
     updateConfiguration: (payload) => updateTripConfiguration.execute({ trips }, payload),
     listMembers: (payload) => listTripMembers.execute({ members }, payload),
     expelMember: (payload) => expelTripParticipant.execute({ administration: memberAdministration, now: () => new Date() }, payload),

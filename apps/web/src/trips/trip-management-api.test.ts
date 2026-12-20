@@ -12,22 +12,21 @@ const trip = {
 
 const configuredTrip = {
   ...trip,
-  visibility: "private",
   inviteCode: "VIAJE-X7K2",
   expenseMode: "register",
 };
 
 describe("createTripManagementApi", () => {
-  it.each([{}, { votingEnabled: true }])("accepts a member without voting settings and tolerates a legacy votingEnabled: %j", async (legacy) => {
+  it.each([{}, { votingEnabled: true }, { visibility: "public" }])("accepts a member and tolerates retired settings: %j", async (legacy) => {
     const memberTrip = { ...configuredTrip, ...legacy };
     const get = vi.fn().mockResolvedValue({ ok: true, value: { trip: memberTrip } });
     const api = createTripManagementApi({ get } as never);
-    expect(await api.get(trip.id)).toEqual({ ok: true, value: { ...memberTrip, kind: "member" } });
+    expect(await api.get(trip.id)).toEqual({ ok: true, value: memberTrip });
   });
   it("sends only supported configuration fields", async () => {
     const patch = vi.fn().mockResolvedValue({ ok: true, value: { trip: configuredTrip } });
-    await createTripManagementApi({ patch } as never).updateConfiguration(trip.id, { visibility: "public", expenseMode: "balance" });
-    expect(patch).toHaveBeenCalledWith(`/trips/${trip.id}/config`, { visibility: "public", expenseMode: "balance" });
+    await createTripManagementApi({ patch } as never).updateConfiguration(trip.id, { expenseMode: "balance" });
+    expect(patch).toHaveBeenCalledWith(`/trips/${trip.id}/config`, { expenseMode: "balance" });
   });
   it("deletes a Trip through authenticated HTTP and preserves permission failures", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -64,7 +63,7 @@ describe("createTripManagementApi", () => {
 
     expect(await api.list()).toEqual({ ok: true, value: [orphan] });
     expect(await api.create({ name: "Patagonia", primaryDestination: "Bariloche" })).toEqual({ ok: false, error: { kind: "server" } });
-    get.mockResolvedValue({ ok: true, value: { trip: { ...orphan, visibility: "private", inviteCode: "VIAJE-X7K2", expenseMode: "register" } } });
+    get.mockResolvedValue({ ok: true, value: { trip: { ...orphan, inviteCode: "VIAJE-X7K2", expenseMode: "register" } } });
     expect(await api.get(trip.id)).toEqual({ ok: false, error: { kind: "server" } });
   });
 
@@ -93,37 +92,7 @@ describe("createTripManagementApi", () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: { trip: configuredTrip } });
     const api = createTripManagementApi({ get, post } as never);
     expect(await api.create({ name: "Patagonia", primaryDestination: "Bariloche" })).toEqual({ ok: true, value: trip });
-    expect(await api.get(trip.id)).toEqual({ ok: true, value: { ...configuredTrip, kind: "member" } });
-  });
-
-  it("loads only limited public Trip previews", async () => {
-    const publicTrip = { ...trip, visibility: "public" };
-    const get = vi.fn().mockResolvedValue({ ok: true, value: { trips: [publicTrip] } });
-    const api = createTripManagementApi({ get, post: vi.fn() } as never);
-
-    expect(await api.listPublic?.()).toEqual({ ok: true, value: [{ ...publicTrip, kind: "public" }] });
-    expect(get).toHaveBeenCalledWith("/trips/public");
-  });
-
-  it("does not accept private Trips or extra member fields in discovery", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: { trips: [
-      { ...trip, visibility: "private" },
-      { ...trip, visibility: "public", inviteCode: "VIAJE-SECRET" },
-    ] } });
-    const api = createTripManagementApi({ get, post: vi.fn() } as never);
-
-    expect(await api.listPublic?.()).toEqual({ ok: false, error: { kind: "server" } });
-  });
-
-  it("joins a public Trip by ID and validates the response", async () => {
-    const post = vi.fn()
-      .mockResolvedValueOnce({ ok: true, value: { tripId: trip.id, joined: true } })
-      .mockResolvedValueOnce({ ok: true, value: { tripId: trip.id, joined: "yes" } });
-    const api = createTripManagementApi({ get: vi.fn(), post } as never);
-
-    expect(await api.joinPublic?.(trip.id)).toEqual({ ok: true, value: { tripId: trip.id, joined: true } });
-    expect(post).toHaveBeenCalledWith(`/trips/${trip.id}/join`);
-    expect(await api.joinPublic?.(trip.id)).toEqual({ ok: false, error: { kind: "server" } });
+    expect(await api.get(trip.id)).toEqual({ ok: true, value: configuredTrip });
   });
 
   it("creates a Trip without sending dates", async () => {
@@ -155,14 +124,14 @@ describe("createTripManagementApi", () => {
     expect(await api.create({ name: "Patagonia", primaryDestination: "Bariloche" })).toEqual({ ok: false, error: { kind: "server" } });
   });
 
-  it("loads member configuration and a limited public preview", async () => {
+  it("loads the configuration of a member, and nothing less than that", async () => {
     const get = vi.fn()
       .mockResolvedValueOnce({ ok: true, value: { trip: configuredTrip } })
-      .mockResolvedValueOnce({ ok: true, value: { trip: { ...trip, visibility: "public" } } });
+      .mockResolvedValueOnce({ ok: true, value: { trip } });
     const api = createTripManagementApi({ get, post: vi.fn(), patch: vi.fn() } as never);
 
-    expect(await api.get(trip.id)).toEqual({ ok: true, value: { ...configuredTrip, kind: "member" } });
-    expect(await api.get(trip.id)).toEqual({ ok: true, value: { ...trip, visibility: "public", kind: "public" } });
+    expect(await api.get(trip.id)).toEqual({ ok: true, value: configuredTrip });
+    expect(await api.get(trip.id)).toEqual({ ok: false, error: { kind: "server" } });
     expect(get).toHaveBeenCalledWith(`/trips/${trip.id}`);
   });
 
@@ -182,15 +151,15 @@ describe("createTripManagementApi", () => {
   });
 
   it("updates only supported configuration fields", async () => {
-    const patch = vi.fn().mockResolvedValue({ ok: true, value: { trip: { ...configuredTrip, visibility: "public", expenseMode: "balance" } } });
+    const patch = vi.fn().mockResolvedValue({ ok: true, value: { trip: { ...configuredTrip, expenseMode: "balance" } } });
     const api = createTripManagementApi({ get: vi.fn(), post: vi.fn(), patch } as never);
-    const input = { visibility: "public" as const, expenseMode: "balance" as const };
+    const input = { expenseMode: "balance" as const };
 
     expect(await api.updateConfiguration(trip.id, input)).toEqual({
       ok: true,
-      value: { ...configuredTrip, ...input, kind: "member" },
+      value: { ...configuredTrip, ...input },
     });
-    expect(patch).toHaveBeenCalledWith(`/trips/${trip.id}/config`, { visibility: input.visibility, expenseMode: input.expenseMode });
+    expect(patch).toHaveBeenCalledWith(`/trips/${trip.id}/config`, { expenseMode: "balance" });
   });
 
   it("preserves validation errors when an update is rejected", async () => {

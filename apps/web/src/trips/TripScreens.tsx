@@ -145,7 +145,6 @@ export function TripsListScreen({ trips, now = Date.now }: TripsListScreenProps)
         {/* Los viajes propios van primero; sumarse a otro es la acción ocasional. */}
         <nav className="trips-entry-actions" aria-label="Unirse a un viaje">
           <Link className="ui-button ui-button--secondary" to="/trips/join">Unirse con código</Link>
-          <Link className="ui-button ui-button--secondary" to="/trips/explore">Explorar viajes públicos</Link>
         </nav>
       </section>
     </main>

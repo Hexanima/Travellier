@@ -95,7 +95,6 @@ export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) 
         return;
       }
       setTrip(detail.value);
-      if (detail.value.kind !== "member") return;
       const listed = await journey.listDestinations(tripId);
       if (!listed.ok) { setLoadError(networkNotice(listed.error, journeyLoadFailure)); return; }
       const ordered = [...listed.value].sort((a, b) => a.order - b.order);
@@ -223,9 +222,7 @@ export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) 
         {loading ? <LoadingState label="Cargando destinos y transportes…" /> : null}
         {!loading && loadError ? <div className="trips-state"><Feedback variant="error">{loadError}</Feedback>
           <Button onClick={() => void load()}>Reintentar</Button></div> : null}
-        {!loading && !loadError && trip?.kind === "public" ?
-          <Feedback>Los transportes solo están disponibles para integrantes del viaje.</Feedback> : null}
-        {!loading && !loadError && trip?.kind === "member" ? (
+        {!loading && !loadError && trip ? (
           <>
             <p className="journey-intro">Cargá cómo llegan, dónde se quedan y cómo se van de cada destino. Si cambian de lugar, agregá otro destino con su propio traslado.</p>
             {placesFailed ? <div className="trips-state"><Feedback variant="error">{placesFailed}</Feedback>

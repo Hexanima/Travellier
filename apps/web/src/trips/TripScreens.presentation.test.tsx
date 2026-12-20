@@ -73,7 +73,6 @@ describe("Mis viajes: presentación", () => {
     const entries = Array.from(container.querySelectorAll(".trips-entry-actions a"));
     expect(entries.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Unirse con código", "/trips/join"],
-      ["Explorar viajes públicos", "/trips/explore"],
     ]);
     for (const link of entries) {
       expect(link.classList.contains("ui-button")).toBe(true);

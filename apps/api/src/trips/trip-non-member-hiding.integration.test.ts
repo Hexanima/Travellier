@@ -56,11 +56,10 @@ describe("Hiding the Trip from non-members (T137)", () => {
   };
 
   /** A creates the Trip (owner); B is admin, C participant, E was a member and was expelled; X never belonged. */
-  const newTrip = async (visibility: "private" | "public" = "private") => {
+  const newTrip = async () => {
     const created = await send("A", "POST", "/trips", { name: "Patagonia", primaryDestination: "Bariloche" });
     expect(created.status, created.text).toBe(201);
     const tripId = (JSON.parse(created.text) as { trip: { id: string } }).trip.id;
-    await database.collection("trips").updateOne({ _id: new ObjectId(tripId) }, { $set: { visibility } });
     await database.collection("tripMembers").insertMany((["B", "C", "E"] as const).map((person) =>
       ({ _id: new ObjectId(), tripId: new ObjectId(tripId), userId: users[person], role: person === "B" ? "admin" : "participant", joinedAt: new Date() })));
     expect((await send("A", "DELETE", `/trips/${tripId}/members/${users.E.toHexString()}`)).status).toBe(204);
@@ -79,10 +78,9 @@ describe("Hiding the Trip from non-members (T137)", () => {
   const some = () => new ObjectId().toHexString();
   /**
    * Every route of the Trip served by app.ts (itinerary, balance, posts, comments, likes, activities, participation, destinations,
-   * transports, members, ownership, leave, detail, config, join, delete), with a body that passes validation where it has one.
+   * transports, members, ownership, leave, detail, config, delete), with a body that passes validation where it has one.
    * Not here: the photo routes (the local API has no storage; photo-http.integration.test.ts covers them), and the routes that are
-   * not scoped to one Trip (POST /trips, GET /trips, GET /trips/public, POST /trips/join, invitations).
-   * GET /trips/:id and POST /trips/:id/join are listed, but only for a private Trip: a public Trip keeps its preview and join (see below).
+   * not scoped to one Trip (POST /trips, GET /trips, POST /trips/join, invitations).
    */
   const routes: Array<[string, string, (tripId: string) => string, unknown?]> = [
     ["GET", "itinerary", (t) => `/trips/${t}/itinerary`],
@@ -122,8 +120,7 @@ describe("Hiding the Trip from non-members (T137)", () => {
     ["DELETE", "expel", (t) => `/trips/${t}/members/${users.C.toHexString()}`],
     ["POST", "leave", (t) => `/trips/${t}/leave`],
     ["GET", "detail", (t) => `/trips/${t}`],
-    ["PATCH", "config", (t) => `/trips/${t}/config`, { visibility: "public" }],
-    ["POST", "join", (t) => `/trips/${t}/join`],
+    ["PATCH", "config", (t) => `/trips/${t}/config`, { expenseMode: "balance" }],
     ["DELETE", "trip", (t) => `/trips/${t}`],
   ];
 
@@ -180,27 +177,11 @@ describe("Hiding the Trip from non-members (T137)", () => {
     expect(list.trips.find((trip) => trip.id === tripId)?.ownerId).toBe(users.A.toHexString());
   }, 30_000);
 
-  it("gives a former member the same public preview as a stranger on a public Trip", async () => {
-    const tripId = await newTrip("public");
-    const stranger = await send("X", "GET", `/trips/${tripId}`);
-    const former = await send("E", "GET", `/trips/${tripId}`);
-    expect(former.status, former.text).toBe(200);
-    expect(former.text).toBe(stranger.text);
-    const trip = (JSON.parse(former.text) as { trip: object }).trip;
-    expect(trip).not.toHaveProperty("ownerId");
-    expect(trip).not.toHaveProperty("members");
-    expect(former.text).not.toContain(users.A.toHexString());
-  }, 30_000);
 
-  it("keeps the public preview of a public Trip for outsiders, while a private one is hidden like a missing Trip", async () => {
-    const publicId = await newTrip("public");
-    const preview = await send("X", "GET", `/trips/${publicId}`);
-    expect(preview.status).toBe(200);
-    expect((JSON.parse(preview.text) as { trip: object }).trip).not.toHaveProperty("ownerId");
-    const privateId = await newTrip();
-    const hidden = await send("X", "GET", `/trips/${privateId}`);
+  it("hides a Trip that was left as public before they were retired", async () => {
+    const tripId = await newTrip();
+    await database.collection("trips").updateOne({ _id: new ObjectId(tripId) }, { $set: { visibility: "public" } });
     const missing = await send("X", "GET", `/trips/${some()}`);
-    expect(missing.status).toBe(404);
-    expect([hidden.status, hidden.text]).toEqual([404, missing.text]);
+    for (const person of ["X", "E"] as const) expect(await send(person, "GET", `/trips/${tripId}`)).toEqual(missing);
   }, 30_000);
 });

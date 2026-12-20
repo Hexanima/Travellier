@@ -85,14 +85,9 @@ Un **Trip** es el objeto raíz que agrupa todo: transporte, itinerario, activida
 - El usuario crea un Trip con: nombre, destino principal, descripción opcional.
 - Las fechas **no se ingresan manualmente** — se derivan automáticamente de la configuración del transporte (ver sección 3.3).
 
-#### Visibilidad
-
-| Modo | Descripción |
-|---|---|
-| Privado (default) | Solo accesible por invitación |
-| Público | Visible y joineable sin invitación |
-
 #### Invitación
+
+Todos los viajes son privados: solo se entra con el código o el link de invitación. No hay viajes públicos ni buscador; para quien no es integrante, el viaje no existe. Los totales por persona cuentan a los integrantes, así que unirse es siempre por invitación de alguien del grupo.
 
 - **Código corto** (estilo lobby de juego, ej: `VIAJE-X7K2`) — se comparte manualmente, el usuario lo ingresa en la app.
 - **Link de invitación** — URL que apunta a la API (`https://api.tuapp.com/invite/:code`), se puede compartir por cualquier medio (WhatsApp, etc.).
@@ -402,7 +397,7 @@ La actividad permanece visible aunque nadie siga participando. Quien fue desvinc
 - Se eliminan únicamente las participaciones de esa actividad. No se elimina otro plan ni se reasigna automáticamente a sus participantes.
 - Cambiar la propia participación no equivale a eliminar la actividad; quedarse sin participantes tampoco la elimina.
 - La operación se serializa con cambios de participación, horarios, itinerario y eliminación del Trip.
-- Solo los miembros actuales pueden crear, consultar, editar o eliminar actividades, incluso en Trips públicos.
+- Solo los miembros actuales pueden crear, consultar, editar o eliminar actividades.
 
 ---
 
@@ -579,7 +574,6 @@ Todas las colecciones usan `_id: ObjectId` generado por MongoDB como identificad
   _id: ObjectId,
   name: String,
   description: String,    // null si no tiene
-  visibility: String,     // "private" | "public"
   inviteCode: String,     // único, index (ej: "VIAJE-X7K2")
   expenseMode: String,    // "register" | "balance"
   createdBy: ObjectId,    // ref: users — quién creó el Trip (histórico)
@@ -851,7 +845,7 @@ Cada usuario aparece como máximo una vez en `shares`; puede tener varios pagos.
 ```
 users:                  { email: 1 } unique
 refreshTokens:          { token: 1 }, { userId: 1 }, { expiresAt: 1 } (TTL)
-trips:                  { inviteCode: 1 } unique, { visibility: 1 }
+trips:                  { inviteCode: 1 } unique
 tripMembers:            { tripId: 1, userId: 1 } unique, { userId: 1 }
 destinations:           { tripId: 1, order: 1 }
 transports:             { tripId: 1 }, { destinationId: 1 }

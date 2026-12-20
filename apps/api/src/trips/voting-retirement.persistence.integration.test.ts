@@ -53,10 +53,10 @@ describe("T47 active contracts and historical data", () => {
     await seedLegacy();
     const votes = await f.db.collection("activityVotes").find().toArray();
     await f.db.collection("tripMembers").updateOne({ tripId: f.trip, userId: f.actor }, { $set: { role: "admin" } });
-    const response = await f.request("PATCH", `${tripPath()}/config`, { visibility: "private", expenseMode: "balance", votingEnabled: false });
+    const response = await f.request("PATCH", `${tripPath()}/config`, { expenseMode: "balance", votingEnabled: false });
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body).trip).not.toHaveProperty("votingEnabled");
-    expect(await f.db.collection("trips").findOne({ _id: f.trip })).toMatchObject({ votingEnabled: true, visibility: "private", expenseMode: "balance" });
+    expect(await f.db.collection("trips").findOne({ _id: f.trip })).toMatchObject({ votingEnabled: true, expenseMode: "balance" });
     expect(await f.db.collection("activityVotes").find().toArray()).toEqual(votes);
   });
   it.each(["proposed", "voting", "confirmed"])("reads and edits a legacy %s activity without exposing or overwriting its status", async (status) => {

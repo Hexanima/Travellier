@@ -6,7 +6,7 @@ import { Avatar, Button, Feedback, List, ListItem, LoadingState, Modal, SelectFi
 import { displayName } from "../profile/display-name.js";
 import { canDeleteTrip, canLeaveDirectly, memberActions } from "./member-permissions.js";
 import { inheritNoBack, noticesOrigin, originLabel, readOrigin } from "./post-origin.js";
-import type { MemberTripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
+import type { TripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
 import type { TripMemberList, TripMemberRole, TripMemberSummary, TripMembersApi } from "./trip-members-api.js";
 import { useInTripShell } from "./trip-state.js";
 import { useRefreshGuard, useTripRefreshLoader } from "./trip-refresh.js";
@@ -71,7 +71,7 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
   const sub = inShell ? 3 : 2;
   const navigate = useNavigate();
   const location = useLocation();
-  const [trip, setTrip] = useState<MemberTripDetail>();
+  const [trip, setTrip] = useState<TripDetail>();
   const [memberList, setMemberList] = useState<TripMemberList>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<"not-found" | "other">();
@@ -100,8 +100,8 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
     setMemberList(undefined);
     try {
       const detail = await trips.get(tripId);
-      if (!detail.ok || detail.value.kind !== "member") {
-        setLoadError(detail.ok || detail.error.kind === "not-found" ? "not-found" : "other");
+      if (!detail.ok) {
+        setLoadError(detail.error.kind === "not-found" ? "not-found" : "other");
         if (!detail.ok) setLoadFailure(detail.error);
         return;
       }
@@ -142,7 +142,6 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
       const detail = await trips.get(tripId);
       if (stale()) return { status: "error" };
       if (!detail.ok) return failure(detail.error.kind);
-      if (detail.value.kind !== "member") return { status: "gone" };
       const listing = await members.list(tripId);
       if (stale()) return { status: "error" };
       if (!listing.ok) return failure(listing.error.kind);

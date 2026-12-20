@@ -33,7 +33,7 @@ const alertText = (container: Element) => container.querySelector('[role="alert"
 
 describe("Configuración del viaje: el timeout se distingue de la conexión caída (T150)", () => {
   it("la carga muestra el texto del timeout y conserva el reintento", async () => {
-    const trip = { kind: "member", id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, visibility: "private", expenseMode: "register" };
+    const trip = { id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, expenseMode: "register" };
     const get = vi.fn().mockResolvedValueOnce({ ok: false, error: { kind: "network", code: "TimeoutError" } }).mockResolvedValueOnce({ ok: true, value: trip });
     const container = await mount(get);
     expect(alertText(container)).toContain(timeoutText);

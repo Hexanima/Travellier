@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { MongoClient, ObjectId, type CommandStartedEvent, type Db } from "mongodb";
+import { MongoClient, ObjectId, type Db } from "mongodb";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 
 import { memberJoinedNotifier, type TripNotificationDraft } from "app-domain";
@@ -77,81 +77,6 @@ describe("Mongo trip invitation repositories", () => {
     expect(await database.collection("tripMembers").countDocuments({ tripId, userId })).toBe(1);
   });
 
-  it("adds a public participant once and preserves an existing admin role", async () => {
-    const tripId = new ObjectId();
-    const participantId = new ObjectId();
-    const adminId = new ObjectId();
-    await database.collection("trips").insertOne({ _id: tripId, visibility: "public" });
-    await database.collection("tripMembers").insertOne({ tripId, userId: adminId, role: "admin", joinedAt: new Date() });
-    const { members } = createMongoTripInvitationRepositories(database);
-    expect(members.addPublicParticipant).toBeTypeOf("function");
-
-    expect(await members.addPublicParticipant(tripId.toHexString() as never, participantId.toHexString() as never, silent))
-      .toEqual({ ok: true, value: true });
-    expect(await members.addPublicParticipant(tripId.toHexString() as never, participantId.toHexString() as never, silent))
-      .toEqual({ ok: true, value: false });
-    expect(await members.addPublicParticipant(tripId.toHexString() as never, adminId.toHexString() as never, silent))
-      .toEqual({ ok: true, value: false });
-    expect(await database.collection("tripMembers").findOne({ tripId, userId: adminId })).toMatchObject({ role: "admin" });
-  });
-
-  it("keeps one membership when two public joins arrive together", async () => {
-    const tripId = new ObjectId();
-    const userId = new ObjectId();
-    await database.collection("trips").insertOne({ _id: tripId, visibility: "public" });
-    const { members } = createMongoTripInvitationRepositories(database);
-    const results = await Promise.all([
-      members.addPublicParticipant(tripId.toHexString() as never, userId.toHexString() as never, silent),
-      members.addPublicParticipant(tripId.toHexString() as never, userId.toHexString() as never, silent),
-    ]);
-    expect(results).toContainEqual({ ok: true, value: true });
-    expect(results).toContainEqual({ ok: true, value: false });
-    expect(await database.collection("tripMembers").countDocuments({ tripId, userId })).toBe(1);
-  });
-
-  it("rejects a private trip without inserting a membership", async () => {
-    const tripId = new ObjectId();
-    const userId = new ObjectId();
-    await database.collection("trips").insertOne({ _id: tripId, visibility: "private" });
-    const { members } = createMongoTripInvitationRepositories(database);
-    expect(members.addPublicParticipant).toBeTypeOf("function");
-    expect(await members.addPublicParticipant(tripId.toHexString() as never, userId.toHexString() as never, silent))
-      .toEqual({ ok: true, value: undefined });
-    expect(await database.collection("tripMembers").countDocuments({ tripId, userId })).toBe(0);
-  });
-
-  it("rejects a join when a concurrent visibility change commits first", async () => {
-    const tripId = new ObjectId();
-    const userId = new ObjectId();
-    await database.collection("trips").insertOne({ _id: tripId, visibility: "public" });
-    const { members } = createMongoTripInvitationRepositories(database);
-    expect(members.addPublicParticipant).toBeTypeOf("function");
-
-    const configurationSession = client.startSession();
-    try {
-      configurationSession.startTransaction();
-      await database.collection("trips").updateOne(
-        { _id: tripId }, { $set: { visibility: "private" } }, { session: configurationSession },
-      );
-      const lockAttempted = new Promise<void>((resolve) => {
-        const observe = (event: CommandStartedEvent) => {
-          if (event.commandName !== "findAndModify" || event.command.findAndModify !== "trips") return;
-          client.off("commandStarted", observe);
-          resolve();
-        };
-        client.on("commandStarted", observe);
-      });
-      const joining = members.addPublicParticipant(tripId.toHexString() as never, userId.toHexString() as never, silent);
-      await lockAttempted;
-      await configurationSession.commitTransaction();
-      expect(await joining).toEqual({ ok: true, value: undefined });
-      expect(await database.collection("tripMembers").countDocuments({ tripId, userId })).toBe(0);
-    } finally {
-      if (configurationSession.inTransaction()) await configurationSession.abortTransaction();
-      await configurationSession.endSession();
-    }
-  }, 15_000);
-
   describe("member.joined events (T91)", () => {
     const hex = (id: ObjectId) => id.toHexString() as never;
     const events = (tripId: ObjectId) => database.collection("outboxEvents").find({ tripId }).sort({ userId: 1 }).toArray();
@@ -174,9 +99,9 @@ describe("Mongo trip invitation repositories", () => {
       }
     });
 
-    it("a repeated join, an existing admin or a private Trip create no event nor call the notifier", async () => {
+    it("a repeated join or an existing admin create no event nor call the notifier", async () => {
       const tripId = new ObjectId(), userId = new ObjectId(), admin = new ObjectId();
-      await database.collection("trips").insertOne({ _id: tripId, inviteCode: "EVENTS-2", visibility: "public" });
+      await database.collection("trips").insertOne({ _id: tripId, inviteCode: "EVENTS-2" });
       await seedMembers(tripId, admin);
       const { members } = createMongoTripInvitationRepositories(database);
       const notifier = (id: ObjectId) => vi.fn(memberJoinedNotifier({ tripId: hex(tripId), userId: hex(id), now }));
@@ -185,23 +110,14 @@ describe("Mongo trip invitation repositories", () => {
       const saved = await events(tripId);
       const again = notifier(userId), existingAdmin = notifier(admin);
       expect(await members.addParticipant(hex(tripId), hex(userId), again)).toEqual({ ok: true, value: false });
-      expect(await members.addPublicParticipant(hex(tripId), hex(admin), existingAdmin)).toEqual({ ok: true, value: false });
+      expect(await members.addParticipant(hex(tripId), hex(admin), existingAdmin)).toEqual({ ok: true, value: false });
       expect(again).not.toHaveBeenCalled(); expect(existingAdmin).not.toHaveBeenCalled();
       expect(await events(tripId)).toEqual(saved);
-      const privateTrip = new ObjectId(), privateNotifier = notifier(userId);
-      await database.collection("trips").insertOne({ _id: privateTrip, visibility: "private" });
-      expect(await members.addPublicParticipant(hex(privateTrip), hex(userId), privateNotifier)).toEqual({ ok: true, value: undefined });
-      expect(privateNotifier).not.toHaveBeenCalled();
-      expect(await events(privateTrip)).toEqual([]);
     });
 
-    it("a public join stores the same events and a missing Trip stores none", async () => {
-      const tripId = new ObjectId(), userId = new ObjectId(), admin = new ObjectId();
-      await database.collection("trips").insertOne({ _id: tripId, visibility: "public" });
-      await seedMembers(tripId, admin);
+    it("a missing Trip stores no events", async () => {
+      const userId = new ObjectId();
       const { members } = createMongoTripInvitationRepositories(database);
-      expect(await members.addPublicParticipant(hex(tripId), hex(userId), memberJoinedNotifier({ tripId: hex(tripId), userId: hex(userId), now }))).toEqual({ ok: true, value: true });
-      expect((await events(tripId)).map((event) => event.userId)).toEqual([admin]);
       const missing = new ObjectId();
       expect(await members.addParticipant(hex(missing), hex(userId), memberJoinedNotifier({ tripId: hex(missing), userId: hex(userId), now }))).toMatchObject({ ok: false });
       expect(await events(missing)).toEqual([]);

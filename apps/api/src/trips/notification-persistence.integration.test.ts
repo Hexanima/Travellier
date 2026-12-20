@@ -330,11 +330,11 @@ describe("notification persistence with the originating operation", () => {
   describe("membership", () => {
     const code = () => f.trip.toHexString();
     const joinByCode = (user: ObjectId) => f.api.joinByCode({ authenticatedUserId: domainId(user), code: code() });
-    const joinPublic = (user: ObjectId) => f.api.joinPublic!({ authenticatedUserId: domainId(user), tripId: domainId(f.trip) });
     const expel = (admin: ObjectId, target: ObjectId) => f.api.expelMember!({ tripId: domainId(f.trip), actorUserId: domainId(admin), targetUserId: domainId(target) });
     const deleteTrip = (admin: ObjectId) => f.api.delete!({ tripId: domainId(f.trip), authenticatedUserId: domainId(admin) });
 
-    it.each([["by code", joinByCode], ["public", joinPublic]] as const)("a new member (%s) emits member.joined to the other members and a re-join emits nothing", async (_, join) => {
+    it("a new member emits member.joined to the other members and a re-join emits nothing", async () => {
+      const join = joinByCode;
       const other = await addMember();
       const joiner = new ObjectId();
       expect(await join(joiner)).toMatchObject({ ok: true, value: { joined: true } });

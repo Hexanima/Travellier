@@ -114,7 +114,7 @@ describe("App balance route", () => {
   it("an admin goes from the balance to the configuration, changes the mode, saves, goes back and sees the new mode", async () => {
     const registerBalance: TripBalance = { tripId, expenseMode: "register", currencies: [], excludedExpenses: [], includedExpenseCount: 0 };
     const get = vi.fn().mockResolvedValueOnce({ ok: true, value: registerBalance }).mockResolvedValue({ ok: true, value: completeBalance });
-    const tripDetail = { kind: "member", id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, visibility: "private", expenseMode: "register" };
+    const tripDetail = { id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, expenseMode: "register" };
     const updateConfiguration = vi.fn().mockResolvedValue({ ok: true, value: { ...tripDetail, expenseMode: "balance" } });
     const members = { list: vi.fn().mockResolvedValue({ ok: true, value: { currentUserId: me, ownerId: me, members: [
       { id: itineraryId(100), userId: me, name: "Ana", role: "admin", isOwner: true, joinedAt: "2026-01-01T00:00:00.000Z" }] } }) };
