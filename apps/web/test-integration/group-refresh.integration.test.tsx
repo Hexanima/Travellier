@@ -335,10 +335,10 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
         { direction: "return", costPerPerson: 50, costCurrency: "ARS" },
       ]);
       await waitFor(() => summary()?.querySelector('[data-transport-currency="ARS"]') != null, "totales por moneda");
-      expect(summary()!.textContent).toContain("Total del viaje");
+      expect(summary()!.textContent).toContain("Costo de transporte por persona");
       expect(summary()!.querySelector('[data-transport-currency="USD"]')!.textContent).toContain(formatCents(12_345, "USD"));
       expect(summary()!.querySelector('[data-transport-currency="ARS"]')!.textContent).toContain(formatCents(5_000, "ARS"));
-      expect(summary()!.textContent).toContain("No es un gasto ni entra en el balance. No se convierten monedas.");
+      expect(summary()!.textContent).not.toContain("No es un gasto");
       expect(summary()!.textContent).not.toContain("Moneda sin indicar");
     });
 

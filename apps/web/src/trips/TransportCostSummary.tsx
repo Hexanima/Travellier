@@ -15,8 +15,7 @@ export function TransportCostSummary({ totals, transports, destinations, heading
   const unindicated = unindicatedCostLines(transports, destinations);
   if (totals.byCurrency.length === 0 && totals.withoutCurrency.transportCount === 0 && unindicated.length === 0) return null;
   return <section className="transport-cost-summary" aria-labelledby={id} data-transport-costs>
-    <Heading level={headingLevel} id={id}>Total del viaje</Heading>
-    <p>Costo de transporte por persona</p>
+    <Heading level={headingLevel} id={id}>Costo de transporte por persona</Heading>
     {totals.byCurrency.map((entry) => <p className="itinerary-expense-total" key={entry.currency} data-transport-currency={entry.currency}>
       <strong>{formatCents(entry.totalCents, entry.currency)}</strong> · <span>{entry.transportCount === 1 ? "1 transporte" : `${entry.transportCount} transportes`}</span></p>)}
     {unindicated.length > 0 || totals.withoutCurrency.transportCount > 0 ? <div data-transport-cost-unindicated>
@@ -24,6 +23,5 @@ export function TransportCostSummary({ totals, transports, destinations, heading
       <ul>{unindicated.map((line) => <li key={line.id} data-transport-cost-line={line.id}>
         {line.destination ? `${line.destination} · ` : ""}{line.route}: {line.amount}</li>)}</ul>
     </div> : null}
-    <p>No es un gasto ni entra en el balance. No se convierten monedas.</p>
   </section>;
 }

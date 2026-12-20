@@ -235,9 +235,9 @@ describe("itinerary screen expenses", () => {
     it("shows the transport total by currency in its own section, apart from expenses and balance", async () => {
       const container = await render(fixture());
       const section = transportSection(container)!;
-      expect(section.querySelector("h2")?.textContent).toBe("Total del viaje");
+      expect(section.querySelector("h2")?.textContent).toBe("Costo de transporte por persona");
       expect(section.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
-      expect(section.textContent).toContain("No es un gasto ni entra en el balance");
+      expect(section.textContent).not.toContain("No es un gasto");
       expect(tripSection(container)?.contains(section)).toBe(false);
       expect(tripSection(container)?.textContent).not.toContain("999");
     });

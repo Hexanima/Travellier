@@ -432,8 +432,8 @@ describe("TripJourneyScreen", () => {
       const { container } = await render({ itinerary });
       expect(itinerary.get).toHaveBeenCalledWith(tripId);
       expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
-      expect(container.textContent).toContain("Total del viaje");
-      expect(container.textContent).toContain("No es un gasto ni entra en el balance");
+      expect(container.textContent).toContain("Costo de transporte por persona");
+      expect(container.textContent).not.toContain("No es un gasto");
       expect(container.querySelectorAll("form.journey-transport-form")).toHaveLength(2);
     });
 

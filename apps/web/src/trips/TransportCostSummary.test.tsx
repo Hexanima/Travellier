@@ -32,16 +32,16 @@ describe("TransportCostSummary", () => {
     expect((await render({ totals: none, transports: [transport("t1", null, null)] })).textContent).toBe("");
   });
 
-  it("shows one row per currency as the server totalled it, without mixing or converting, and the note", async () => {
+  it("shows one row per currency as the server totalled it, without mixing or converting, without internal rules", async () => {
     const container = await render({ totals: { byCurrency: [
       { currency: "ARS", totalCents: 123456, transportCount: 2 }, { currency: "USD", totalCents: 5000, transportCount: 1 }],
     withoutCurrency: { transportCount: 0 } }, transports: [transport("t1", 1234.56, "ARS")] });
-    expect(container.textContent).toContain("Total del viaje");
+    expect(container.textContent).toContain("Costo de transporte por persona");
     expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toBe("ARS 1.234,56 · 2 transportes");
     expect(container.querySelector('[data-transport-currency="USD"]')?.textContent).toBe("USD 50,00 · 1 transporte");
     expect(container.querySelector('[data-transport-currency="EUR"]')).toBeNull();
     expect(container.textContent).not.toContain("Moneda sin indicar");
-    expect(container.textContent).toContain("No es un gasto ni entra en el balance. No se convierten monedas.");
+    expect(container.textContent).not.toContain("No es un gasto");
   });
 
   it("lists a cost without currency apart, with its plain amount and no total", async () => {
