@@ -21,7 +21,7 @@ import {
 type TripDocument = Omit<Trip, "id" | "createdBy" | "ownerId"> & {
   _id: MongoObjectId;
   /** Titular real del viaje. Si falta, el documento es inconsistente: no se deriva de createdBy. */
-  ownerId?: MongoObjectId;
+  ownerId?: MongoObjectId | null;
   createdBy: MongoObjectId;
 };
 type DestinationDocument = Omit<TripDestination, "id" | "tripId"> & {
@@ -70,10 +70,13 @@ const toDestination = (destination: DestinationDocument): TripDestination => ({
   createdAt: destination.createdAt,
 });
 
+const reportMissingOwner = (trip: TripDocument): void =>
+  console.error("Trip document without ownerId", { tripId: trip._id.toHexString() });
+
 const toBaseView = (trip: TripDocument): Trip => {
   // Sin respaldo: createdBy es histórico y no define el titular. Un documento sin ownerId falla de forma explícita.
-  if (trip.ownerId === undefined) {
-    console.error("Trip document without ownerId", { tripId: trip._id.toHexString() });
+  if (trip.ownerId == null) {
+    reportMissingOwner(trip);
     throw new Error("Trip document without ownerId.");
   }
   return {
@@ -173,7 +176,13 @@ export const createMongoTripManagementRepository = (database: Db): TripManagemen
         const memberships = await members.find({ userId: new MongoObjectId(userId) }, { projection: { tripId: 1 } }).toArray();
         if (memberships.length === 0) return ok([]);
         const tripIds = memberships.map((membership) => membership.tripId);
-        const documents = await trips.find({ _id: { $in: tripIds } }).sort({ createdAt: -1, _id: -1 }).toArray();
+        const stored = await trips.find({ _id: { $in: tripIds } }).sort({ createdAt: -1, _id: -1 }).toArray();
+        // Un viaje sin titular se omite y queda en el log: no debe dejar sin listado a los demás viajes del integrante.
+        const documents = stored.filter((trip) => {
+          if (trip.ownerId != null) return true;
+          reportMissingOwner(trip);
+          return false;
+        });
         const tripObjectIds = documents.map((trip) => trip._id);
         // Un solo find para todos los destinos y una sola aggregate para los transportes.
         const allDestinations = await destinations.find({ tripId: { $in: tripObjectIds } }, { projection: { tripId: 1, name: 1, order: 1, createdAt: 1 } }).toArray();

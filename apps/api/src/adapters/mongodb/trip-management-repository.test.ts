@@ -145,15 +145,38 @@ describe("Mongo Trip management repository", () => {
     expect(publicList.ok && publicList.value[0]).not.toHaveProperty("ownerId");
   });
 
-  it("fails explicitly, without fallback to createdBy or writes, when a stored trip has no ownerId", async () => {
+  it("fails explicitly in the detail, without fallback to createdBy or writes, when a stored trip has no ownerId", async () => {
     const repository = createMongoTripManagementRepository(database);
     const creator = new ObjectId();
     const input = record("VIAJE-OWN2", creator);
     await repository.createWithAdminAndDestination(input);
     await database.collection("trips").updateOne({ _id: new ObjectId(input.trip.id) }, { $unset: { ownerId: "" } });
     expect(await repository.findByIdForViewer(input.trip.id, domainId(creator))).toMatchObject({ ok: false, error: { tag: "UnknownError" } });
-    expect(await repository.listForMember(domainId(creator))).toMatchObject({ ok: false, error: { tag: "UnknownError" } });
     expect(await database.collection("trips").findOne({ _id: new ObjectId(input.trip.id) })).not.toHaveProperty("ownerId");
+  });
+
+  it.each([
+    ["missing", { $unset: { ownerId: "" } }],
+    ["null", { $set: { ownerId: null } }],
+  ])("lists the other trips and logs the id when a stored trip has a %s ownerId", async (_case, change) => {
+    const repository = createMongoTripManagementRepository(database);
+    const creator = new ObjectId();
+    const healthy = record("VIAJE-OWN3", creator);
+    const broken = record("VIAJE-OWN4", creator);
+    await repository.createWithAdminAndDestination(healthy);
+    await repository.createWithAdminAndDestination(broken);
+    const brokenId = new ObjectId(broken.trip.id);
+    await database.collection("trips").updateOne({ _id: brokenId }, change);
+    const before = await database.collection("trips").findOne({ _id: brokenId });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const listed = await repository.listForMember(domainId(creator));
+      expect(listed.ok && listed.value.map((trip) => trip.id)).toEqual([healthy.trip.id]);
+      expect(log.mock.calls).toEqual([["Trip document without ownerId", { tripId: broken.trip.id }]]);
+    } finally {
+      log.mockRestore();
+    }
+    expect(await database.collection("trips").findOne({ _id: brokenId })).toEqual(before);
   });
 
   it("lists only public trips with decision fields", async () => {
