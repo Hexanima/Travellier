@@ -49,6 +49,7 @@ import {
   type TripDestination,
   type Transport,
   type Activity,
+  type ActivityAttendance,
   type ActivityParticipation,
   type SetTripActivityParticipationPayload,
   type SetTripActivityParticipationResult,
@@ -201,6 +202,7 @@ export interface TripApi extends TripInvitationApi {
   unlikeComment?: (payload: TripCommentLikePayload) => AsyncResult<LikeState>;
   getPostLikes?: (payload: TripPostLikePayload) => AsyncResult<TripPostLikesView>;
   getActivityParticipation?: (payload: ActivityDetailPayload) => AsyncResult<ActivityParticipation | null>;
+  listActivityAttendance?: (payload: Omit<ActivityDetailPayload, "activityId">) => AsyncResult<ActivityAttendance[]>;
   setActivityParticipation?: (payload: SetTripActivityParticipationPayload) => AsyncResult<SetTripActivityParticipationResult>;
   createActivity?: (payload: CreateTripActivityPayload) => AsyncResult<CreateTripActivityResult>;
   listActivities?: (payload: TripActivityPayload) => AsyncResult<Activity[]>;
@@ -841,6 +843,16 @@ export const handleApiRequest = async (
     if (!result.ok) return errorResponse(result.error);
     if (result.value.outcome === "saved") return jsonResponse(200, { participation: result.value.participation });
     return participationConflictResponse(result.value);
+  }
+
+  const attendanceMatch = request.url?.match(/^\/trips\/([^/?]+)\/attendance$/);
+  if (request.method === "GET" && attendanceMatch) {
+    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
+    const tripId = createObjectId(attendanceMatch[1] ?? "");
+    if (!tripId.ok) return invalidRequestResponse();
+    if (!dependencies.trips?.listActivityAttendance) return unavailableResponse();
+    const result = await dependencies.trips.listActivityAttendance({ tripId: tripId.value, authenticatedUserId: request.authenticatedUserId });
+    return result.ok ? jsonResponse(200, { attendance: result.value }) : errorResponse(result.error);
   }
 
   // Likes are idempotent PUT/DELETE; identity comes only from the token and no body is required or read.

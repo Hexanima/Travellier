@@ -22,13 +22,18 @@ export type SetTripActivityParticipationResult =
 interface Dependencies { participations: TripParticipationPort }
 interface WriteDependencies extends Dependencies { createId: () => ObjectId; now: () => Date }
 
-const authorize = async (scope: TripParticipationReadScope, payload: ActivityDetailPayload) => {
+const authorizeTrip = async (scope: TripParticipationReadScope, payload: Omit<ActivityDetailPayload, "activityId">) => {
   const member = await scope.findMemberRole(payload.authenticatedUserId);
   if (!member.ok) return member;
   if (member.value !== "admin" && member.value !== "participant") return err(new TripNotFoundError());
   const trip = await scope.findTrip();
   if (!trip.ok) return trip;
-  if (trip.value?.id !== payload.tripId) return err(new TripNotFoundError());
+  return trip.value?.id === payload.tripId ? ok(undefined) : err(new TripNotFoundError());
+};
+
+const authorize = async (scope: TripParticipationReadScope, payload: ActivityDetailPayload) => {
+  const trip = await authorizeTrip(scope, payload);
+  if (!trip.ok) return trip;
   const activity = await scope.findActivity(payload.activityId);
   if (!activity.ok) return activity;
   return activity.value?.id === payload.activityId && activity.value.tripId === payload.tripId
@@ -41,6 +46,25 @@ export const getTripActivityParticipation: UseCase<Dependencies, ActivityDetailP
     if (!access.ok) return access;
     const current = await scope.findParticipation(payload.activityId, payload.authenticatedUserId);
     return current.ok ? ok(current.value ?? null) : current;
+  }),
+};
+
+/** Who goes to each activity: only activities with at least one «Voy», users in a stable order. */
+export interface ActivityAttendance { activityId: ObjectId; userIds: ObjectId[] }
+
+/**
+ * Who goes to the activities of the Trip, for its current members. Only «Voy» travels: a «No voy», a missing answer and the personal
+ * `decisionRequired` mark stay private to each person.
+ */
+export const listTripActivityAttendance: UseCase<Dependencies, Omit<ActivityDetailPayload, "activityId">, ActivityAttendance[], TaggedError> = {
+  execute: ({ participations }, payload) => participations.withReadSnapshot(payload.tripId, async (scope) => {
+    const access = await authorizeTrip(scope, payload);
+    if (!access.ok) return access;
+    const going = await scope.listGoing();
+    if (!going.ok) return going;
+    const byActivity = new Map<ObjectId, ObjectId[]>();
+    for (const { activityId, userId } of going.value) byActivity.set(activityId, [...(byActivity.get(activityId) ?? []), userId]);
+    return ok([...byActivity].map(([activityId, userIds]) => ({ activityId, userIds: userIds.sort() })));
   }),
 };
 

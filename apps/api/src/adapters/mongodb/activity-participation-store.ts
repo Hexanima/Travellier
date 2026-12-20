@@ -27,6 +27,10 @@ export const createParticipationStore = (records: Collection<ParticipationDocume
       const current = await records.findOne(pair(activityId, userId), options);
       return ok(current === null ? undefined : toParticipation(current));
     },
+    listGoing: async (): AsyncResult<Pick<ActivityParticipation, "activityId" | "userId">[]> => {
+      const found = await records.find({ tripId: mongoTripId, status: "going" }, { ...options, projection: { _id: 0, activityId: 1, userId: 1 } }).toArray();
+      return ok(found.map((value) => ({ activityId: domainId(value.activityId), userId: domainId(value.userId) })));
+    },
     listGoingOfActivity: async (activityId: ObjectId): AsyncResult<ActivityParticipation[]> => {
       const found = await records.find({ tripId: mongoTripId, activityId: new MongoObjectId(activityId), status: "going" }, options)
         .sort({ _id: 1 }).toArray();

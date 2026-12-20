@@ -192,6 +192,8 @@ describe("post HTTP API", () => {
     expect(detail.children.map((c: { id: string }) => c.id)).toEqual([d.id, b.id]);
     expect(Object.keys(detail.children[0]).sort()).toEqual(["authorId", "createdAt", "description", "id"]);
     expect(detail.rootActivityId).toBe(all.activityId);
+    const stored = await f.db.collection("activities").findOne({ _id: new ObjectId(all.activityId as string) });
+    expect(detail.rootActivityTitle).toBe(stored!.title);
     expect(JSON.parse((await f.request("GET", `${f.path()}/${b.id}`)).body)).toMatchObject({ rootActivityId: all.activityId, children: [] });
     expect(JSON.parse((await f.request("GET", `${f.path()}/${root.id}`)).body)).toMatchObject({ parent: null });
     expect(JSON.parse((await f.request("GET", `${f.path()}/${all.parentPostId}`)).body))

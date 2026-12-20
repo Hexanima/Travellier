@@ -92,6 +92,8 @@ export interface TripPostChainResult {
   children: PostSummary[];
   /** Activity of the highest ancestor; null when the root has none or stored data is inconsistent. */
   rootActivityId: ObjectId | null;
+  /** Title of that activity, to name it in the detail; the key is absent without an activity or when it no longer exists. */
+  rootActivityTitle?: string;
   /** Saved expense of the post (with derived completeness and former members); the key is absent when the post has none. */
   expense?: PostExpenseView;
 }
@@ -638,6 +640,10 @@ export const getTripPostChain: UseCase<ChainDependencies, PostDetailPayload, Tri
       const ancestors = { ok: true as const, value: loaded.value.posts };
       const byId = new Map(ancestors.value.map((ancestor) => [ancestor.id, ancestor]));
       const chain = resolvePostChain(post.value, (id) => byId.get(id));
+      const rootActivityId = chain.ok ? chain.value.rootActivityId : null;
+      const activities = rootActivityId === null ? ok([] as Activity[]) : await scope.listActivities();
+      if (!activities.ok) return activities;
+      const rootActivityTitle = activities.value.find((activity) => activity.id === rootActivityId)?.title;
       const expense = await scope.findExpense(post.value.id);
       if (!expense.ok) return expense;
       const named = expense.value === undefined ? [] : [...new Set([...expense.value.payments, ...expense.value.shares].map((row) => row.userId))];
@@ -652,7 +658,7 @@ export const getTripPostChain: UseCase<ChainDependencies, PostDetailPayload, Tri
       return ok({ post: post.value, parent: parentPost === undefined ? null : { ...summarize(parentPost), thumbnail: null },
         parentPhoto,
         children: children.value.filter((child) => child.tripId === payload.tripId && child.parentPostId === post.value.id)
-          .map(summarize), rootActivityId: chain.ok ? chain.value.rootActivityId : null,
+          .map(summarize), rootActivityId, ...(rootActivityTitle === undefined ? {} : { rootActivityTitle }),
         ...(expense.value === undefined ? {} : { expense: describePostExpense(expense.value, members.value) }) });
     });
     if (!found.ok) return found;

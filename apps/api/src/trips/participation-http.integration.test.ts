@@ -40,6 +40,20 @@ describe("participation HTTP API", () => {
     api = createTripApi(db); path = `/trips/${trip}/activities/${activity}/participation`;
   });
 
+  it("lists who goes to each activity, only to members and without other answers", async () => {
+    const url = `/trips/${trip}/attendance`, second = new ObjectId();
+    await db.collection("activities").insertOne({ _id: second, tripId: trip, title: "Cena", scheduledAt: new Date() });
+    const row = (activityId: ObjectId, userId: ObjectId, status: string, tripId = trip) => ({ tripId, activityId, userId, status, updatedAt: new Date(), decisionRequired: null });
+    await db.collection("activityParticipations").insertMany([row(activity, actor, "going"), row(activity, other, "going"), row(second, actor, "not_going"),
+      row(second, other, "pending"), row(new ObjectId(), actor, "going", new ObjectId())]);
+    const listed = await request("GET", undefined, actor, url);
+    expect(listed.statusCode).toBe(200);
+    expect(JSON.parse(listed.body)).toEqual({ attendance: [{ activityId: activity.toHexString(), userIds: [actor, other].map((user) => user.toHexString()).sort() }] });
+    expect((await request("GET", undefined, null, url)).statusCode).toBe(401);
+    expect((await request("GET", undefined, new ObjectId(), url)).statusCode).toBe(404);
+    expect((await request("GET", undefined, actor, "/trips/nope/attendance")).statusCode).toBe(400);
+  });
+
   it.each(["admin", "participant"])("lets %s read and replace the own state with a stable identity", async (role) => {
     await db.collection("tripMembers").updateOne({ tripId: trip, userId: actor }, { $set: { role } });
     const empty = await request("GET");

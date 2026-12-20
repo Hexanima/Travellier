@@ -15,6 +15,8 @@ export interface TripParticipationReadScope {
   /** Every participation of this user in the Trip. */
   listUserParticipations: (userId: ObjectId) => AsyncResult<ActivityParticipation[]>;
   findParticipation: (activityId: ObjectId, userId: ObjectId) => AsyncResult<ActivityParticipation | undefined>;
+  /** Every «Voy» of the Trip, of any user (only the pair: nobody else's marks or pending answers are exposed). */
+  listGoing: () => AsyncResult<Pick<ActivityParticipation, "activityId" | "userId">[]>;
 }
 
 export interface TripParticipationScope extends TripParticipationReadScope {
