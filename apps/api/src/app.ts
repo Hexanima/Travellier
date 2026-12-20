@@ -45,6 +45,11 @@ import {
   type DeleteTripPayload,
   type CreateJourneyTransportPayload,
   type UpdateJourneyTransportPayload,
+  type Lodging,
+  type ListTripLodgingsPayload,
+  type CreateTripLodgingPayload,
+  type UpdateTripLodgingPayload,
+  type DeleteTripLodgingPayload,
   type JourneyTransportFields,
   type TripDestination,
   type Transport,
@@ -230,6 +235,10 @@ export interface TripApi extends TripInvitationApi {
   createTransport?: (payload: CreateJourneyTransportPayload) => AsyncResult<Transport>;
   listTransports?: (payload: { authenticatedUserId: ObjectId; tripId: ObjectId; destinationId: ObjectId }) => AsyncResult<Transport[]>;
   updateTransport?: (payload: UpdateJourneyTransportPayload) => AsyncResult<Transport>;
+  listLodgings?: (payload: ListTripLodgingsPayload) => AsyncResult<Lodging[]>;
+  createLodging?: (payload: CreateTripLodgingPayload) => AsyncResult<Lodging>;
+  updateLodging?: (payload: UpdateTripLodgingPayload) => AsyncResult<Lodging>;
+  deleteLodging?: (payload: DeleteTripLodgingPayload) => AsyncResult<void>;
 }
 
 export type RequestAuthenticator = (
@@ -368,6 +377,8 @@ const errorResponse = (error: { tag: string }): ApiResponse => {
   if (error.tag === "PostNotFoundError") {
     return jsonResponse(404, { error: { code: error.tag, message: "Post not found." } });
   }
+  if (error.tag === "LodgingNotFoundError") return jsonResponse(404, { error: { code: error.tag, message: "Lodging not found." } });
+
   if (error.tag === "DestinationNotFoundError" || error.tag === "TransportNotFoundError") {
     return jsonResponse(404, { error: { code: error.tag, message: "Journey resource not found." } });
   }
@@ -1151,6 +1162,41 @@ export const handleApiRequest = async (
       const result = await dependencies.trips.updateTransport({ authenticatedUserId: actor, tripId: tripId.value,
         destinationId: destinationId.value, transportId: transportId.value, ...input });
       return result.ok ? jsonResponse(200, { transport: result.value }) : errorResponse(result.error);
+    }
+  }
+
+  const lodgingListMatch = request.url?.match(/^\/trips\/([^/?]+)\/lodgings$/);
+  const lodgingDetailMatch = request.url?.match(/^\/trips\/([^/?]+)\/lodgings\/([^/?]+)$/);
+  if (lodgingListMatch || lodgingDetailMatch) {
+    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
+    const tripId = createObjectId((lodgingListMatch ?? lodgingDetailMatch)?.[1] ?? "");
+    const lodgingId = lodgingDetailMatch ? createObjectId(lodgingDetailMatch[2] ?? "") : undefined;
+    if (!tripId.ok || (lodgingId !== undefined && !lodgingId.ok)) return invalidRequestResponse();
+    const context = { authenticatedUserId: request.authenticatedUserId, tripId: tripId.value };
+    if (lodgingListMatch && request.method === "GET") {
+      if (dependencies.trips?.listLodgings === undefined) return unavailableResponse();
+      const result = await dependencies.trips.listLodgings(context);
+      return result.ok ? jsonResponse(200, { lodgings: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingListMatch && request.method === "POST") {
+      if (payload === undefined) return invalidRequestResponse();
+      const { destinationId: rawDestinationId, ...lodging } = payload;
+      const destinationId = createObjectId(isString(rawDestinationId) ? rawDestinationId : "");
+      if (!destinationId.ok) return invalidRequestResponse();
+      if (dependencies.trips?.createLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.createLodging({ ...context, destinationId: destinationId.value, lodging });
+      return result.ok ? jsonResponse(201, { lodging: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingId?.ok && request.method === "PATCH") {
+      if (payload === undefined) return invalidRequestResponse();
+      if (dependencies.trips?.updateLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.updateLodging({ ...context, lodgingId: lodgingId.value, lodging: payload });
+      return result.ok ? jsonResponse(200, { lodging: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingId?.ok && request.method === "DELETE") {
+      if (dependencies.trips?.deleteLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.deleteLodging({ ...context, lodgingId: lodgingId.value });
+      return result.ok ? { statusCode: 204, headers: {}, body: "" } : errorResponse(result.error);
     }
   }
 

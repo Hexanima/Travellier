@@ -2,6 +2,7 @@ import { CURRENCIES, type Currency } from "../value-objects/money.js";
 import type { ObjectId } from "../value-objects/object-id.js";
 import type { BalanceSettlement, CurrencyBalance, ExcludedExpense, TripBalance } from "../types/trip-balance.js";
 import { resolveExpense } from "./expense.js";
+import { lodgingAsExpense, type Lodging } from "./lodging.js";
 import type { PostExpense } from "./post-expense.js";
 
 export interface CalculateTripBalanceInput {
@@ -10,6 +11,8 @@ export interface CalculateTripBalanceInput {
   /** Current members; any other identity in the rows is a former member (identified by absence, never dropped). */
   memberIds: readonly ObjectId[];
   expenses: readonly PostExpense[];
+  /** Places to stay: one with a price is settled like any other expense; one without it has nothing to settle. */
+  lodgings?: readonly Lodging[];
 }
 
 const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
@@ -46,19 +49,22 @@ const settle = (nets: Map<ObjectId, number>): BalanceSettlement[] => {
  * (the single source of cents); incomplete ones are excluded with their reasons and never contribute. Currencies are never
  * mixed or converted. The sum of net cents per currency must be zero; a broken invariant throws instead of being corrected.
  */
-export const calculateTripBalance = ({ tripId, expenseMode, memberIds, expenses }: CalculateTripBalanceInput): TripBalance => {
+export const calculateTripBalance = ({ tripId, expenseMode, memberIds, expenses, lodgings = [] }: CalculateTripBalanceInput): TripBalance => {
   if (expenseMode === "register") return { tripId, expenseMode, currencies: [], excludedExpenses: [], includedExpenseCount: 0 };
   const members = new Set(memberIds);
+  const places = new Map(lodgings.map((lodging) => [lodging.id, lodging]));
   const totals = new Map<Currency, Totals>();
   const counts = new Map<Currency, number>();
   const excludedExpenses: ExcludedExpense[] = [];
   const exclude = (expense: PostExpense, reasons: ExcludedExpense["reasons"], totalCents: number | null) => {
     const identities = new Set([...expense.payments, ...expense.shares].map((row) => row.userId).filter((userId) => !members.has(userId)));
-    excludedExpenses.push({ expenseId: expense.id, postId: expense.postId, currency: expense.currency, totalCents, reasons,
+    const place = places.get(expense.id);
+    excludedExpenses.push({ expenseId: expense.id, postId: place ? null : expense.postId,
+      ...(place ? { lodging: { id: place.id, destinationId: place.destinationId, name: place.name } } : {}), currency: expense.currency, totalCents, reasons,
       formerMemberIds: [...identities].sort(byUser) });
   };
   let includedExpenseCount = 0;
-  for (const expense of [...expenses].sort(byExpense)) {
+  for (const expense of [...expenses, ...lodgings.flatMap((lodging) => lodgingAsExpense(lodging) ?? [])].sort(byExpense)) {
     const resolution = resolveExpense({ totalAmount: expense.totalAmount, ...(expense.currency === null ? {} : { currency: expense.currency }),
       payments: expense.payments, shares: expense.shares });
     if (resolution.status === "incomplete") {

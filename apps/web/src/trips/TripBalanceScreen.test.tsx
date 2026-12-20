@@ -573,6 +573,22 @@ describe("Gastos: todo lo gastado en un solo lugar", () => {
       expect(totals(container)).toEqual(["ARS 1.998,00Transporte ARS 1.998,00"]);
     }
   });
+  it("con solo una estadía cargada la suma al total, la detalla y no la confunde con gastos", async () => {
+    const value = itineraryFixture() as TripItineraryResponse; value.posts.forEach((item) => { item.expense = null; });
+    value.lodgings = [{ id: itineraryId(70), tripId, destinationId: value.destinations[0]!.id, name: "Casa", price: 100, currency: "ARS", priceBasis: "per_person_night", people: 4, nights: 3, mapsUrl: null, checkIn: null, checkOut: null, createdAt: "2026-01-01T00:00:00.000Z" },
+      { id: itineraryId(71), tripId, destinationId: value.destinations[0]!.id, name: "Casa de un amigo", price: null, currency: null, priceBasis: "total", people: null, nights: null, mapsUrl: null, checkIn: null, checkOut: null, createdAt: "2026-01-01T00:00:00.000Z" }];
+    const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(value)) });
+    expect(totals(container)).toEqual(["ARS 3.198,00Estadía ARS 1.200,00 · Transporte ARS 1.998,00"]);
+    expect(h2(container)).toEqual(["Total del viaje", "Pesos (ARS)", "Dólares (USD)", "Estadía", "Transporte"]);
+    expect(container.querySelectorAll("[data-trip-lodging]")).toHaveLength(1);
+    expect(section(container, "Estadía").textContent).toContain("ARS 100,00 × 4 personas × 3 noches");
+  });
+  it("una estadía sin pagos aparece por completar con su nombre y lleva a donde se carga", async () => {
+    const place = pending(1, ["missing_payments"], { postId: null, lodging: { id: itineraryId(41), destinationId: itineraryId(2), name: "Casa" } });
+    const { container } = await render({ get: vi.fn().mockResolvedValue(ok(balance({ excludedExpenses: [place] }))) });
+    expect(pendingItems(container)[0]!.textContent).toContain("Casa");
+    expect(pendingItems(container)[0]!.querySelector("a")?.getAttribute("href")).toBe(`/trips/${tripId}/journey`);
+  });
   it("si no se sabe cuántos son, el total avisa que falta el transporte en vez de sumarlo mal", async () => {
     const { container } = await render({ itinerary: vi.fn().mockResolvedValue(ok(spent())), members: vi.fn().mockResolvedValue({ ok: false, error: { kind: "network" } }) });
     expect(totals(container)[0]).toBe("ARS 25,50Gastos ARS 25,50");

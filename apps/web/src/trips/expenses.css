@@ -67,3 +67,13 @@
 .balance-mode { display: grid; justify-items: start; gap: 4px; }
 .balance-mode p { margin: 0; }
 .balance-mode .trips-settings-link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Estadías: lista dentro de cada destino y total en vivo del formulario. */
+.lodging-list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.lodging-list > li { display: grid; gap: 12px; min-width: 0; }
+.lodging-list > li + li { padding-top: 16px; border-top: 1px solid var(--ui-color-border); }
+.lodging-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lodging-actions .ui-button { min-height: 44px; }
+.lodging-preview { display: grid; gap: 4px; margin: 0; padding: 12px 16px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.lodging-split__name { margin: 0 0 12px; }
+.trip-expenses .itinerary-posts > .trip-expense.itinerary-nested-post { display: grid; }

@@ -280,10 +280,10 @@ Cada día muestra:
 - **Viajes / Avisos / Perfil** forman la barra inferior, visible solo en esas tres pantallas; dentro de un viaje mandan sus propias pestañas. «Cerrar sesión» está en Perfil. Avisos muestra un punto cuando hay alguno posterior al último visto por esa cuenta en ese dispositivo; abrirlos lo apaga y no cambia participaciones ni la marca «Modificado».
 - Mis viajes ordena los activos: primero los que ya empezaron (con el distintivo «En curso»), después los próximos por fecha y al final los que no tienen fechas. Los finalizados van del más reciente al más antiguo.
 - El itinerario muestra primero el destino, los días y los planes, con el total gastado cada día; el calendario y la exportación van después.
-- **Gastos** reúne en una sola pantalla, en ambos modos, el total del viaje por moneda, todos los gastos (también los de fuera del itinerario) y el transporte. El total es el de todo el grupo: los gastos más el costo por persona de cada transporte multiplicado por los integrantes actuales, porque el grupo viaja junto. Se muestra aunque solo haya transportes, sin convertir monedas. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
+- **Gastos** reúne en una sola pantalla, en ambos modos, el total del viaje por moneda, todos los gastos (también los de fuera del itinerario) y el transporte. El total es el de todo el grupo: los gastos, las estadías y el costo por persona de cada transporte multiplicado por los integrantes actuales, porque el grupo viaja junto. Se muestra aunque solo haya transportes, sin convertir monedas. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
 - Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
 - El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
-- Destinos y transportes muestra cada tramo resumido y abre su formulario al agregar o editar.
+- Destinos, transportes y estadía muestra cada tramo y cada estadía resumidos y abre su formulario al agregar o editar.
 - Los detalles y formularios se abren fuera de las pestañas. Volver restaura el origen, destino, día, pestaña y posición de lectura; volver desde las pestañas raíz sale a Mis viajes.
 - Cambiar de día en el itinerario conserva el scroll del contenido y de la tira de fechas. Elegir nuevamente el mismo día no reinicia la vista.
 - Al abrir el itinerario se muestra el día de hoy si pertenece al viaje; si no, su primer día.
@@ -514,6 +514,12 @@ Los pagos y partes de quien salió o fue expulsado se conservan a su nombre, ide
 
 La pantalla **Gastos** muestra el costo del transporte para todo el grupo (`costPerPerson` por los integrantes actuales) y lo suma al total del viaje. No es un gasto de un post ni entra en el balance entre personas. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
 
+#### Estadía
+
+Cada destino puede tener ninguna, una o varias estadías, con nombre y, opcionales, fechas de entrada y salida, link de Maps y precio con moneda. Al cargar el precio se elige cómo se cobra: **total**, **por persona**, **por noche** o **por persona y noche**. Las personas y las noches se proponen (integrantes actuales y fechas) y se pueden corregir; quedan guardadas con la estadía, así que lo pagado no cambia si alguien entra o sale del viaje.
+
+Cualquier integrante la agrega, edita o elimina. Su total suma al **Total del viaje** en los dos modos. En modo balance se registra además quién pagó y el reparto, con las mismas reglas que los gastos, y entra en saldos y compensaciones; si falta un dato aparece en «Gastos por completar». No pertenece a un recuerdo ni modifica las fechas del viaje. Un destino con estadías no se puede eliminar.
+
 #### Modos (configurables por Trip)
 
 **Modo registro (default)**
@@ -636,6 +642,30 @@ Un transporte por segmento (ida o vuelta) por destino.
   // bus_long:   { company, terminal }
   // flight:     { flightNumber, airline }
   // car | other: {}
+}
+```
+
+---
+
+### Colección: `lodgings`
+
+```js
+{
+  _id: ObjectId,
+  tripId: ObjectId,
+  destinationId: ObjectId,
+  name: String,              // hasta 120 caracteres
+  price: Number | null,      // sin precio: currency, people y nights quedan en null
+  currency: "ARS" | "EUR" | "USD" | null,
+  priceBasis: String,        // "total" | "per_person" | "per_night" | "per_person_night"
+  people: Number | null,     // 1 a 100, solo si se cobra por persona
+  nights: Number | null,     // 1 a 365, solo si se cobra por noche
+  mapsUrl: String | null,
+  checkIn: String | null,    // "AAAA-MM-DD", fecha del lugar, sin zona horaria
+  checkOut: String | null,
+  payments: Array,           // mismas reglas que postExpenses
+  shares: Array,
+  createdAt: Date
 }
 ```
 
@@ -826,6 +856,7 @@ trips:                  { inviteCode: 1 } unique, { visibility: 1 }
 tripMembers:            { tripId: 1, userId: 1 } unique, { userId: 1 }
 destinations:           { tripId: 1, order: 1 }
 transports:             { tripId: 1 }, { destinationId: 1 }
+lodgings:               { tripId: 1, destinationId: 1 }
 itineraryDays:          { tripId: 1, order: 1 }
 activities:             { tripId: 1 }, { dayId: 1 }
 activityParticipations: { activityId: 1, userId: 1 } unique, { tripId: 1, userId: 1, status: 1 }

@@ -22,6 +22,7 @@ export const getTripBalance: UseCase<GetTripBalanceDependencies, GetTripBalanceP
     const snapshot = read.value;
     if (snapshot === undefined || snapshot.trip.id !== tripId || !snapshot.memberIds.includes(authenticatedUserId)) return err(new TripNotFoundError());
     return ok(calculateTripBalance({ tripId, expenseMode: snapshot.trip.expenseMode, memberIds: snapshot.memberIds,
-      expenses: snapshot.expenses.filter((expense) => expense.tripId === tripId) }));
+      expenses: snapshot.expenses.filter((expense) => expense.tripId === tripId),
+      lodgings: (snapshot.lodgings ?? []).filter((lodging) => lodging.tripId === tripId) }));
   },
 };

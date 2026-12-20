@@ -49,7 +49,8 @@ const valueText = (unit: string, value: number | null): string => {
 };
 
 /** The stored lists as editor rows, with keys that are stable between reads. */
-export const savedSplit = (saved: SavedExpenseView | undefined): WorkingSplit => ({
+type SavedLists = Pick<SavedExpenseView, "payments" | "shares">;
+export const savedSplit = (saved: SavedLists | undefined): WorkingSplit => ({
   payments: (saved?.payments ?? []).map((row, index) => ({ key: `saved-p${index}`, userId: row.userId, unit: row.unit, value: valueText(row.unit, row.value) })),
   shares: (saved?.shares ?? []).map((row, index) => ({ key: `saved-s${index}`, userId: row.userId, unit: row.unit, value: valueText(row.unit, row.value) })) });
 
@@ -164,7 +165,7 @@ export const checkSplit = (totals: SplitTotals, split: WorkingSplit): SplitCheck
 // ---- proposal and inclusion ----
 
 /** Only a new or empty split gets a proposal (the stored one is never replaced) and only while the shares were not touched. */
-export const canPropose = (saved: SavedExpenseView | undefined, split: SplitDraft): boolean => split.shares === null && (saved === undefined || saved.shares.length === 0);
+export const canPropose = (saved: SavedLists | undefined, split: SplitDraft): boolean => split.shares === null && (saved === undefined || saved.shares.length === 0);
 /** One «resto» row per current member: a draft the person confirms; no payer is ever proposed. */
 export const proposeShares = (memberIds: readonly string[]): ShareRow[] => memberIds.map((userId) => ({ key: newRowKey(), userId, unit: "remainder" as const, value: "" }));
 /** An explicit inclusion: never duplicates a person and never touches the rows already there. */
@@ -205,7 +206,7 @@ const sameList = (a: readonly (PaymentRow | ShareRow)[] | null, b: readonly (Pay
 export const sameSplit = (a: SplitDraft, b: SplitDraft): boolean => sameList(a.payments, b.payments) && sameList(a.shares, b.shares);
 
 /** What the editor stores on Accept: a section equal to the stored one stays untouched (`null`), so a save without changes sends nothing. */
-export const commitSplit = (working: WorkingSplit, saved: SavedExpenseView | undefined): SplitDraft => ({
+export const commitSplit = (working: WorkingSplit, saved: SavedLists | undefined): SplitDraft => ({
   payments: sameList(working.payments, savedSplit(saved).payments) ? null : working.payments,
   shares: sameList(working.shares, savedSplit(saved).shares) ? null : working.shares });
 
@@ -231,7 +232,7 @@ const listInput = <T,>(rows: readonly (PaymentRow | ShareRow)[] | null, stored: 
  * Merge-patch of the lists against the stored expense: a list travels only when it changed (person, unit or value in cents, in order);
  * `[]` only when the person emptied a list that had rows. A stored legacy payer read as 100 percent is not resent unless it changed.
  */
-export const splitInput = (split: SplitDraft, saved: SavedExpenseView | undefined): { payments?: ExpensePaymentRow[]; shares?: ExpenseShareRow[] } => {
+export const splitInput = (split: SplitDraft, saved: SavedLists | undefined): { payments?: ExpensePaymentRow[]; shares?: ExpenseShareRow[] } => {
   const payments = listInput<ExpensePaymentRow>(split.payments, saved?.payments), shares = listInput<ExpenseShareRow>(split.shares, saved?.shares);
   return { ...(payments !== undefined ? { payments } : {}), ...(shares !== undefined ? { shares } : {}) };
 };

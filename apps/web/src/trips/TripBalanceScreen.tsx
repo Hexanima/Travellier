@@ -12,7 +12,7 @@ import type { TripBalance, TripBalanceApi } from "./trip-balance-api.js";
 import type { TripMembersApi } from "./trip-members-api.js";
 import type { TripFailure } from "./trip-management-api.js";
 import type { TripPostApi } from "./trip-post-api.js";
-import { TripExpenseList, TripExpenseTotals } from "./TripExpenses.js";
+import { TripExpenseList, TripExpenseTotals, TripLodgingCosts } from "./TripExpenses.js";
 import { tripExpensePosts } from "./trip-expense-posts.js";
 import { TransportCostSummary } from "./TransportCostSummary.js";
 import type { TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
@@ -103,7 +103,8 @@ function BalanceContent({ tripId, balance, posts, members, itinerary, timeZone =
   // Who is in the group today: the transports are for all of them.
   const travelers = state.kind === "ready" && state.people.loaded ? state.people.names.size : undefined;
   // With nothing spent there is nothing to total, list or settle: one invitation is enough.
-  const noExpenses = state.kind === "ready" && state.expenses !== undefined && tripExpensePosts(state.expenses).length === 0;
+  const noPosts = state.kind === "ready" && state.expenses !== undefined && tripExpensePosts(state.expenses).length === 0;
+  const noExpenses = noPosts && !(state.expenses?.lodgings ?? []).some((lodging) => lodging.price !== null);
   return <main className="app-shell trips-shell itinerary-shell trip-balance">
     <PullToRefresh onRefresh={() => load()}>
     <div className="trips-panel">
@@ -128,12 +129,13 @@ function BalanceContent({ tripId, balance, posts, members, itinerary, timeZone =
         {state.expensesFailed ? <div className="trips-state"><Feedback variant="error">{state.expenses ? "No pudimos actualizar la lista de gastos." : "No pudimos cargar la lista de gastos."}</Feedback>
           <Button variant="secondary" onClick={() => { void load(); }}>Reintentar</Button></div> : null}
         {state.expenses ? <TripExpenseTotals itinerary={state.expenses} travelers={travelers} /> : null}
-        {noExpenses ? <section className="trips-empty">
+        {noPosts ? <section className="trips-empty">
           <p>Todavía no hay gastos. Se cargan desde un recuerdo.</p>
           <Link className="ui-button" to={create}>Nuevo recuerdo</Link>
         </section> : null}
         {state.balance.expenseMode === "balance" && !noExpenses ? <BalanceSections tripId={tripId ?? ""} ready={state} create={create} location={location} navigate={navigate} /> : null}
-        {state.expenses && !noExpenses ? <TripExpenseList itinerary={state.expenses} people={state.people} tripId={tripId ?? ""} timeZone={timeZone} /> : null}
+        {state.expenses && !noPosts ? <TripExpenseList itinerary={state.expenses} people={state.people} tripId={tripId ?? ""} timeZone={timeZone} /> : null}
+        {state.expenses ? <TripLodgingCosts itinerary={state.expenses} /> : null}
         {state.expenses ? <TransportCostSummary totals={state.expenses.transportCostTotals} transports={state.expenses.transports} destinations={state.expenses.destinations} travelers={travelers} /> : null}
         <div className="balance-mode">
           {state.balance.expenseMode === "register" ? <p className="itinerary-secondary">El balance está desactivado: no se calcula quién le debe a quién.</p> : null}
@@ -181,14 +183,16 @@ function BalanceSections({ tripId, ready, create, location, navigate }: { tripId
       <p>Estos gastos todavía no entran en el balance ({balance.excludedExpenses.length}).</p>
       <List className="itinerary-posts" aria-label="Gastos por completar">
         {balance.excludedExpenses.map((item) => {
-          const title = titles?.get(item.postId) ?? "Recuerdo";
+          const title = item.lodging?.name ?? (item.postId === null ? undefined : titles?.get(item.postId)) ?? "Recuerdo";
           return <ListItem key={item.expenseId} className="itinerary-nested-post balance-pending-item" data-balance-expense={item.expenseId} tabIndex={-1}>
             <p className="itinerary-post-description">{title}</p>
             <p className="itinerary-secondary">{excludedAmount(item)}</p>
             <ul aria-label="Motivos">{item.reasons.map((reason) => <li key={reason}>{reasonText[reason]}</li>)}</ul>
             {item.formerMemberIds.length > 0 ? <p className="itinerary-secondary">{formerText(item.formerMemberIds, label)}</p> : null}
-            {excludedActions(item.reasons).map((action) => <Link key={action} className="trips-settings-link" to={`/trips/${tripId}/memories/${item.postId}/edit`}
-              aria-label={`${actionLabel[action]}: ${title}`} onClick={(event) => open(event, item.postId, item.expenseId, action)}>{actionLabel[action]}</Link>)}
+            {/* A place to stay is completed where it is loaded. */}
+            {item.postId === null ? <Link className="trips-settings-link" to={`/trips/${tripId}/journey`} aria-label={`Completar pagos y reparto: ${title}`}>Completar pagos y reparto</Link>
+              : excludedActions(item.reasons).map((action) => <Link key={action} className="trips-settings-link" to={`/trips/${tripId}/memories/${item.postId}/edit`}
+              aria-label={`${actionLabel[action]}: ${title}`} onClick={(event) => open(event, item.postId!, item.expenseId, action)}>{actionLabel[action]}</Link>)}
           </ListItem>;
         })}
       </List>

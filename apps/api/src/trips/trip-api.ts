@@ -23,6 +23,10 @@ import {
   listJourneyTransports,
   updateJourneyTransport,
   deleteJourneyDestination,
+  createTripLodging,
+  listTripLodgings,
+  updateTripLodging,
+  deleteTripLodging,
   deleteTrip,
   createTripActivity,
   listTripActivities,
@@ -65,6 +69,7 @@ import { createMongoTripInvitationRepositories } from "../adapters/mongodb/trip-
 import { createMongoTripJourneyRepository } from "../adapters/mongodb/trip-journey-repository.js";
 import { createMongoTripItineraryQueryRepository } from "../adapters/mongodb/trip-itinerary-query-repository.js";
 import { createMongoTripBalanceQueryRepository } from "../adapters/mongodb/trip-balance-query-repository.js";
+import { createMongoTripLodgingRepository } from "../adapters/mongodb/trip-lodging-repository.js";
 import { createMongoTripDeletionRepository } from "../adapters/mongodb/trip-deletion-repository.js";
 import { createMongoTripMemberAdministrationRepository } from "../adapters/mongodb/trip-member-administration-repository.js";
 import { createTripInvitationApi } from "./trip-invitation-api.js";
@@ -102,6 +107,7 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
   const itinerary = createMongoTripItineraryQueryRepository(database);
   const balance = createMongoTripBalanceQueryRepository(database);
   const journeyDependencies = { journeys, members, createId };
+  const lodgingDependencies = { lodgings: createMongoTripLodgingRepository(database), createId, now: () => new Date() };
   const deletion = createMongoTripDeletionRepository(database);
   const memberAdministration = createMongoTripMemberAdministrationRepository(database);
   const activityDependencies = { activities: createMongoTripActivityRepository(database), createId, now: () => new Date() };
@@ -165,6 +171,10 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
     listDestinations: (payload) => listJourneyDestinations.execute({ ...journeyDependencies, deletion }, payload),
     updateDestination: (payload) => updateJourneyDestination.execute(journeyDependencies, payload),
     deleteDestination: (payload) => deleteJourneyDestination.execute({ deletion }, payload),
+    listLodgings: (payload) => listTripLodgings.execute(lodgingDependencies, payload),
+    createLodging: (payload) => createTripLodging.execute(lodgingDependencies, payload),
+    updateLodging: (payload) => updateTripLodging.execute(lodgingDependencies, payload),
+    deleteLodging: (payload) => deleteTripLodging.execute(lodgingDependencies, payload),
     createTransport: (payload) => createJourneyTransport.execute({ ...journeyDependencies, createId }, payload),
     listTransports: (payload) => listJourneyTransports.execute(journeyDependencies, payload),
     updateTransport: (payload) => updateJourneyTransport.execute(journeyDependencies, payload),

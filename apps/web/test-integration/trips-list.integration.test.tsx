@@ -137,8 +137,8 @@ describe("T104 Mis viajes: Activos y Finalizados (cliente conectado)", () => {
     expect(names()).toContain("Se termina");
     // Destinos y transportes se alcanza desde la cabecera del itinerario del viaje.
     await openTrip("Se termina");
-    await waitFor(() => linkByText("Destinos y transportes") !== undefined, "enlace de destinos y transportes");
-    await clickLink("Destinos y transportes");
+    await waitFor(() => linkByText("Destinos y estadía") !== undefined, "enlace de destinos y transportes");
+    await clickLink("Destinos y estadía");
     await waitFor(() => document.querySelectorAll(".journey-direction").length === 2, "formularios de transporte");
     const returnForm = document.querySelectorAll(".journey-direction")[1] as HTMLElement;
     await waitFor(() => (returnForm.querySelector('[name="departureAt"]') as HTMLInputElement).value !== "", "transporte de vuelta cargado");

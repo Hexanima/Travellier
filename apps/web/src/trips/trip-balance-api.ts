@@ -9,7 +9,8 @@ export type BalanceReason = (typeof balanceReasons)[number];
 export type BalanceEntry = { userId: string; paidCents: number; shareCents: number; netCents: number; formerMember: boolean };
 export type Settlement = { fromUserId: string; toUserId: string; cents: number };
 export type CurrencyBalance = { currency: ExpenseCurrency; expenseCount: number; balances: BalanceEntry[]; settlements: Settlement[] };
-export type ExcludedExpense = { expenseId: string; postId: string; currency: ExpenseCurrency | null; totalCents: number | null; reasons: BalanceReason[]; formerMemberIds: string[] };
+/** `postId` is null only for a place to stay, which then says where it is edited. */
+export type ExcludedExpense = { expenseId: string; postId: string | null; lodging?: { id: string; destinationId: string; name: string }; currency: ExpenseCurrency | null; totalCents: number | null; reasons: BalanceReason[]; formerMemberIds: string[] };
 export type TripBalance = { tripId: string; expenseMode: "register" | "balance"; currencies: CurrencyBalance[]; excludedExpenses: ExcludedExpense[]; includedExpenseCount: number };
 export type TripBalanceApi = { get: (tripId: string) => Promise<TripResult<TripBalance>> };
 
@@ -35,12 +36,16 @@ const parseCurrency = (value: unknown): CurrencyBalance | undefined => {
   return { currency: value.currency, expenseCount: value.expenseCount, balances: checkedBalances, settlements: checkedSettlements };
 };
 
+const parseLodging = (value: unknown): ExcludedExpense["lodging"] => isRecord(value) && isId(value.id) && isId(value.destinationId) && typeof value.name === "string"
+  ? { id: value.id, destinationId: value.destinationId, name: value.name } : undefined;
 const parseExcluded = (value: unknown): ExcludedExpense | undefined => {
-  if (!isRecord(value) || !isId(value.expenseId) || !isId(value.postId) || !(value.currency === null || currencyOf(value.currency)) ||
+  if (!isRecord(value)) return undefined;
+  const lodging = parseLodging(value.lodging);
+  if (!isId(value.expenseId) || !(lodging ? value.postId === null : isId(value.postId)) || !(value.currency === null || currencyOf(value.currency)) ||
     !(value.totalCents === null || nonNegative(value.totalCents)) || !Array.isArray(value.reasons) || value.reasons.length === 0 ||
     !value.reasons.every((reason) => balanceReasons.includes(reason as BalanceReason)) || new Set(value.reasons).size !== value.reasons.length ||
     !Array.isArray(value.formerMemberIds) || !value.formerMemberIds.every(isId)) return undefined;
-  return { expenseId: value.expenseId, postId: value.postId, currency: value.currency, totalCents: value.totalCents,
+  return { expenseId: value.expenseId, postId: value.postId as string | null, ...(lodging ? { lodging } : {}), currency: value.currency, totalCents: value.totalCents,
     reasons: [...value.reasons] as BalanceReason[], formerMemberIds: [...value.formerMemberIds] as string[] };
 };
 

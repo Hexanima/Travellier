@@ -2,7 +2,7 @@ import { MongoServerError, ObjectId as MongoObjectId, type ClientSession, type C
 import { adaptLegacyPaidBy, createCurrency, createObjectId, err, ExpenseConflictError, hasLegacyPaymentsGap, ok, TripNotFoundError, UnknownError,
   type AsyncResult, type ExpensePayment, type ExpenseShare, type ObjectId, type PostExpense, type PostExpenseField } from "app-domain";
 
-interface StoredRow { userId: MongoObjectId; unit: string; value: number | null }
+export interface StoredRow { userId: MongoObjectId; unit: string; value: number | null }
 /**
  * `postExpenses` record (1:1 by `postId`). Legacy records lack `currency`/`breakdown`/`payments`/`shares` and carry `paidBy`; when
  * `payments` is missing (or null) it reads as the legacy payer at 100 percent (see `adaptLegacyPaidBy`), without writing.
@@ -18,11 +18,11 @@ const domainId = (value: MongoObjectId): ObjectId => {
   if (!parsed.ok) throw parsed.error;
   return parsed.value;
 };
-const readRows = <T extends { userId: ObjectId }>(rows: unknown): T[] => Array.isArray(rows)
+export const readRows = <T extends { userId: ObjectId }>(rows: unknown): T[] => Array.isArray(rows)
   ? rows.filter((row): row is StoredRow => row?.userId instanceof MongoObjectId)
     .map((row) => ({ userId: domainId(row.userId), unit: row.unit, value: row.value ?? null }) as unknown as T)
   : [];
-const writeRows = (rows: readonly { userId: ObjectId; unit: string; value: number | null }[]): StoredRow[] =>
+export const writeRows = (rows: readonly { userId: ObjectId; unit: string; value: number | null }[]): StoredRow[] =>
   rows.map((row) => ({ userId: new MongoObjectId(row.userId), unit: row.unit, value: row.value }));
 /** A missing or unknown stored currency reads as null: it is never inferred. */
 export const toPostExpense = (value: PostExpenseDocument): PostExpense => {

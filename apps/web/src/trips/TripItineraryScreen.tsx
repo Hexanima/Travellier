@@ -335,7 +335,7 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
         {/* One group of secondary buttons instead of stacked text links. Without days the way to the transports belongs to the empty state alone: there it is the single action. */}
         {/* Every expense of the Trip, its balance and the transport costs live in one screen, outside the tabs; here only the ones of the day. */}
         {state.kind === "ready" ? <div className="itinerary-header-actions">
-          {days.length > 0 ? <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/journey`}><Icon name="route" />Destinos y transportes</Link> : null}
+          {days.length > 0 ? <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/journey`}><Icon name="route" />Destinos y estadía</Link> : null}
           <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/balance`}><Icon name="money" />Gastos</Link>
         </div> : null}
       </header>

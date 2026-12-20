@@ -3,7 +3,7 @@ import { createObjectId, err, ok, TaggedError, TripNotFoundError, UnknownError, 
 import { enqueueStorageDeletionJob } from "./storage-deletion-job-enqueue.js";
 import { createMongoTripJourneyRepository } from "./trip-journey-repository.js";
 
-const destinationRecordCollections = ["transports", "itineraryDays", "activities", "posts"] as const;
+const destinationRecordCollections = ["transports", "lodgings", "itineraryDays", "activities", "posts"] as const;
 
 export const createMongoTripDeletionRepository = (database: Db): TripDeletionPort => ({
   findDestinationIdsWithRecords: async (tripId) => {
@@ -65,7 +65,7 @@ export const createMongoTripDeletionRepository = (database: Db): TripDeletionPor
             // Preserve cleanup intent atomically (S3 cleanup belongs to the storage deletion worker, never to this transaction).
             await enqueueStorageDeletionJob(database, mongoTripId, photos.flatMap((photo) => typeof photo.s3Key === "string" ? [photo.s3Key] : []),
               new Date(), session);
-            for (const name of ["tripMembers", "destinations", "transports", "itineraryDays", "activities",
+            for (const name of ["tripMembers", "destinations", "transports", "lodgings", "itineraryDays", "activities",
               "activityParticipations", "posts", "postPhotos", "postExpenses", "postLikes", "comments", "commentLikes", "outboxEvents"]) {
               await database.collection(name).deleteMany({ tripId: mongoTripId }, options);
             }

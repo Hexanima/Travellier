@@ -3,16 +3,23 @@ import { Link, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, LoadingState, Modal, TextField, Icon } from "../components/index.js";
+import { LodgingSection } from "./LodgingSection.js";
+import { loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { TransportSection } from "./TransportSection.js";
 import type { TransportSaveCoordinator } from "./TransportForm.js";
 import type { JourneyDestination, JourneyTransport, TransportDirection, TripJourneyApi } from "./trip-journey-api.js";
+import type { TripLodging, TripLodgingApi } from "./trip-lodging-api.js";
 import type { TripDetail, TripManagementApi } from "./trip-management-api.js";
+import type { TripMembersApi } from "./trip-members-api.js";
 
 const journeyLoadFailure = "No pudimos cargar los destinos y transportes.";
 const addDestinationFailure = "No pudimos agregar el destino. Intentá nuevamente.";
 const deleteDestinationFailure = "No pudimos eliminar el destino. Intentá nuevamente.";
 
-type Props = { trips: Pick<TripManagementApi, "get">; journey: TripJourneyApi };
+type Props = { trips: Pick<TripManagementApi, "get">; journey: TripJourneyApi;
+  /** Optional: without it the destinations show only their transports. */
+  lodgings?: TripLodgingApi; members?: Pick<TripMembersApi, "list"> };
+const lodgingsFailure = "No pudimos cargar las estadías.";
 
 const destinationTimestamp = (transport: JourneyTransport) =>
   Date.parse(transport.direction === "outbound" ? transport.arrivalAt : transport.departureAt);
@@ -40,7 +47,7 @@ const validationContext = (destinationId: string, direction: TransportDirection,
   };
 };
 
-export function TripJourneyScreen({ trips, journey }: Props) {
+export function TripJourneyScreen({ trips, journey, lodgings, members }: Props) {
   const { tripId } = useParams();
   const [trip, setTrip] = useState<TripDetail>();
   const [destinations, setDestinations] = useState<JourneyDestination[]>([]);
@@ -48,6 +55,9 @@ export function TripJourneyScreen({ trips, journey }: Props) {
   const confirmedJourney = useRef<{ destinations: JourneyDestination[]; transports: Record<string, JourneyTransport[]> }>({
     destinations: [], transports: {},
   });
+  const [places, setPlaces] = useState<TripLodging[]>();
+  const [placesFailed, setPlacesFailed] = useState<string>();
+  const [people, setPeople] = useState<PhotoPeople>(unknownPeople);
   const [savingTransport, setSavingTransport] = useState(false);
   const savingTransportRef = useRef(false);
   const [loading, setLoading] = useState(true);
@@ -61,6 +71,17 @@ export function TripJourneyScreen({ trips, journey }: Props) {
   const deletingRef = useRef(false);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleteMessage, setDeleteMessage] = useState("");
+
+  // The places to stay are a complement: a failure never blocks the destinations and the transports.
+  const loadPlaces = useCallback(async () => {
+    if (!tripId || !lodgings) return;
+    setPlacesFailed(undefined);
+    if (members) void loadPeople(members, tripId).then(setPeople);
+    try {
+      const result = await lodgings.list(tripId);
+      if (result.ok) setPlaces(result.value); else setPlacesFailed(networkNotice(result.error, lodgingsFailure));
+    } catch { setPlacesFailed(lodgingsFailure); }
+  }, [tripId, lodgings, members]);
 
   const load = useCallback(async () => {
     if (!tripId) { setLoadError("No encontramos este viaje."); setLoading(false); return; }
@@ -88,12 +109,13 @@ export function TripJourneyScreen({ trips, journey }: Props) {
       confirmedJourney.current = { destinations: ordered, transports: loadedTransports };
       setDestinations(ordered);
       setTransports(loadedTransports);
+      void loadPlaces();
     } catch {
       setLoadError(journeyLoadFailure);
     } finally {
       setLoading(false);
     }
-  }, [tripId, trips, journey]);
+  }, [tripId, trips, journey, loadPlaces]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -191,7 +213,7 @@ export function TripJourneyScreen({ trips, journey }: Props) {
       <div className="trips-panel journey-panel">
         <Link className="trips-back" to={`/trips/${tripId}/itinerary`}><Icon name="back" />Volver al itinerario</Link>
         <header className="journey-header">
-          <h1>Destinos y transportes</h1>
+          <h1>Destinos, transportes y estadía</h1>
           {trip ? <p>{trip.name}</p> : null}
         </header>
         {deleteMessage ? <Feedback variant="success">{deleteMessage}</Feedback> : null}
@@ -203,14 +225,16 @@ export function TripJourneyScreen({ trips, journey }: Props) {
           <Feedback>Los transportes solo están disponibles para integrantes del viaje.</Feedback> : null}
         {!loading && !loadError && trip?.kind === "member" ? (
           <>
-            <p className="journey-intro">Cargá cómo llegan y cómo se van de cada destino. Las fechas del viaje salen de ahí.</p>
+            <p className="journey-intro">Cargá cómo llegan, dónde se quedan y cómo se van de cada destino. Las fechas del viaje salen de los transportes.</p>
+            {placesFailed ? <div className="trips-state"><Feedback variant="error">{placesFailed}</Feedback>
+              <Button variant="secondary" onClick={() => void loadPlaces()}>Reintentar estadías</Button></div> : null}
             <div className="journey-destinations">
               {destinations.map((destination) => {
                 const saved = transports[destination.id] ?? [];
                 return <section className="journey-destination" key={destination.id} aria-labelledby={`destination-${destination.id}`}>
                   <div className="journey-destination-heading"><span className="journey-order">Destino {destination.order}</span>
                     <h2 id={`destination-${destination.id}`}>{destination.name}</h2></div>
-                  {destinations.length > 1 && destination.hasRecords === false && saved.length === 0 ? <div className="journey-delete-destination">
+                  {destinations.length > 1 && destination.hasRecords === false && saved.length === 0 && !places?.some((place) => place.destinationId === destination.id) ? <div className="journey-delete-destination">
                     <Button variant="secondary" error aria-label={`Eliminar destino ${destination.name}`} aria-describedby={`delete-help-${destination.id}`}
                       disabled={savingTransport || adding || deleting}
                       onClick={() => { setDeleteTarget(destination); setDeleteError(undefined); }}>Eliminar destino</Button>
@@ -224,6 +248,10 @@ export function TripJourneyScreen({ trips, journey }: Props) {
                       existing={saved.find((item) => item.direction === direction)}
                       saveCoordinator={saveCoordinator}
                       journey={journey} onSaved={onSaved} />)}
+                    {lodgings && places ? <LodgingSection tripId={tripId!} destinationId={destination.id} destinationName={destination.name} lodgings={lodgings}
+                      items={places.filter((place) => place.destinationId === destination.id)} transports={saved} people={people} balance={trip.expenseMode === "balance"}
+                      onSaved={(lodging) => setPlaces((current) => current?.some((place) => place.id === lodging.id) ? current.map((place) => place.id === lodging.id ? lodging : place) : [...current ?? [], lodging])}
+                      onRemoved={(id) => setPlaces((current) => current?.filter((place) => place.id !== id))} /> : null}
                   </div>
                 </section>;
               })}

@@ -1,5 +1,6 @@
 import { readTransport, type ObjectId, type TripItinerary } from "app-domain";
 import { journeyTransportForDomain } from "./trip-journey-api.js";
+import { isLodgingSummary, type LodgingSummary } from "./trip-lodging-api.js";
 import { networkCode, type HttpClient } from "../api/index.js";
 import type { TripResult } from "./trip-management-api.js";
 
@@ -17,7 +18,9 @@ export type ItineraryPostContext = {
 type ItineraryExpenseResponse = Omit<NonNullable<ActiveItineraryResponse["posts"][number]["expense"]>, "paidBy"> & { paidBy?: string | null };
 export type ItineraryPostResponse = Omit<ActiveItineraryResponse["posts"][number], "dayId" | "context" | "expense"> &
   { context: ItineraryPostContext; expense: ItineraryExpenseResponse | null };
-export type TripItineraryResponse = Omit<ActiveItineraryResponse, "activities" | "posts" | "unplacedPosts"> & {
+export type TripItineraryResponse = Omit<ActiveItineraryResponse, "activities" | "posts" | "unplacedPosts" | "lodgings"> & {
+  /** Places to stay; absent in answers older than them. */
+  lodgings?: LodgingSummary[];
   // durationMinutes stays optional on the client: older payloads and fixtures may omit it; null or absent means no duration.
   activities: (Omit<ActiveItineraryResponse["activities"][number], "durationMinutes"> &
     { durationMinutes?: number | null })[];
@@ -90,7 +93,8 @@ const validItinerary = (v: unknown, tripId: string): v is TripItineraryResponse 
       !["register", "balance"].includes(v.expenseMode as string) ||
       !list(v.destinations, destination) || !list(v.days, day) || !list(v.transports, transport) ||
       !list(v.activities, activity) || !list(v.posts, post) || !list(v.unplacedPosts, post) ||
-      !tripSummary(v.expenseSummary) || !transportTotals(v.transportCostTotals) || !list(v.expenses, attribution)) return false;
+      !tripSummary(v.expenseSummary) || !transportTotals(v.transportCostTotals) || !list(v.expenses, attribution) ||
+      (v.lodgings !== undefined && !list(v.lodgings, isLodgingSummary))) return false;
   const allPosts = [...v.posts, ...v.unplacedPosts];
   const sets = Object.fromEntries(["destinations", "days", "transports", "activities", "posts"].map((key) => {
     const values = (key === "posts" ? allPosts : v[key]) as RecordValue[];

@@ -38,6 +38,7 @@ import { inheritNoBack } from './trips/post-origin.js'
 import { createTripJourneyApi, type TripJourneyApi } from './trips/trip-journey-api.js'
 import { TripConfigurationScreen } from './trips/TripConfigurationScreen.js'
 import { TripJourneyScreen } from './trips/TripJourneyScreen.js'
+import { createTripLodgingApi, type TripLodgingApi } from './trips/trip-lodging-api.js'
 import { TripItineraryScreen } from './trips/TripItineraryScreen.js'
 import { createTripItineraryApi, type TripItineraryApi } from './trips/trip-itinerary-api.js'
 import { createTripActivityApi, type TripActivityApi } from './trips/trip-activity-api.js'
@@ -74,6 +75,7 @@ type AppProps = {
   nativeApp?: NativeAppUrlApi
   trips?: Partial<TripInvitationApi & TripManagementApi>
   journey?: Partial<TripJourneyApi>
+  lodgings?: TripLodgingApi
   members?: Partial<TripMembersApi>
   itinerary?: Partial<TripItineraryApi>
   activities?: Partial<TripActivityApi>
@@ -127,7 +129,7 @@ const isHttpApiBaseUrl = (value: string | undefined): value is string => {
   }
 }
 
-function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStorage, nativeApp, trips, journey, members, itinerary, activities, participations, posts, comments, likes, balance, photos, gallery, devicePhotos, push, pushDevices, notifications, noticePort, externalLink, calendarSync, lifecycle, backButton }: AppProps) {
+function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStorage, nativeApp, trips, journey, lodgings, members, itinerary, activities, participations, posts, comments, likes, balance, photos, gallery, devicePhotos, push, pushDevices, notifications, noticePort, externalLink, calendarSync, lifecycle, backButton }: AppProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const latestLocation = useRef(location)
@@ -142,6 +144,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   const defaultAuth = useRef<AuthApi | undefined>(undefined)
   const defaultTrips = useRef<(TripInvitationApi & TripManagementApi) | undefined>(undefined)
   const defaultJourney = useRef<TripJourneyApi | undefined>(undefined)
+  const defaultLodgings = useRef<TripLodgingApi | undefined>(undefined)
   const defaultMembers = useRef<TripMembersApi | undefined>(undefined)
   const defaultItinerary = useRef<TripItineraryApi | undefined>(undefined)
   const defaultActivities = useRef<TripActivityApi | undefined>(undefined)
@@ -198,6 +201,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     defaultAuth.current = createAuthApi(client)
     defaultTrips.current = { ...createTripInvitationApi(client), ...createTripManagementApi(client) }
     defaultJourney.current = createTripJourneyApi(client)
+    defaultLodgings.current = createTripLodgingApi(client)
     defaultMembers.current = createTripMembersApi(client)
     defaultItinerary.current = createTripItineraryApi(client)
     defaultActivities.current = createTripActivityApi(client)
@@ -513,7 +517,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         } />
         <Route path="/trips/:tripId/journey" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripJourneyScreen trips={tripManagement} journey={tripJourney} />
+            <TripJourneyScreen trips={tripManagement} journey={tripJourney} lodgings={lodgings ?? defaultLodgings.current} members={tripMembers} />
           </TripRoute>
         } />
         <Route element={

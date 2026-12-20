@@ -7,6 +7,7 @@ export * from "./manage-trips.js";
 export * from "./public-trips.js";
 export * from "./save-transport.js";
 export * from "./manage-journey.js";
+export * from "./manage-lodgings.js";
 export * from "./generate-itinerary-days.js";
 export * from "./get-trip-itinerary.js";
 export * from "./delete-trip-resources.js";

@@ -10,7 +10,7 @@ import {
   STORAGE_DELETION_MIGRATION_ID,
   migrateMongoSchema,
 } from "./migrations.js";
-import { EXPENSE_PAYMENTS_MIGRATION_ID, NOTIFICATION_INBOX_MIGRATION_ID, NOTIFICATION_RETENTION_MIGRATION_ID, OUTBOX_MIGRATION_ID, PUBLICATION_AGENDA_MIGRATION_ID, PUSH_DEVICE_MIGRATION_ID, RATE_LIMIT_MIGRATION_ID, TRIP_OWNER_MIGRATION_ID } from "./pending-contract-migrations.js";
+import { EXPENSE_PAYMENTS_MIGRATION_ID, LODGING_MIGRATION_ID, NOTIFICATION_INBOX_MIGRATION_ID, NOTIFICATION_RETENTION_MIGRATION_ID, OUTBOX_MIGRATION_ID, PUBLICATION_AGENDA_MIGRATION_ID, PUSH_DEVICE_MIGRATION_ID, RATE_LIMIT_MIGRATION_ID, TRIP_OWNER_MIGRATION_ID } from "./pending-contract-migrations.js";
 
 const prdCollections = [
   "users",
@@ -59,6 +59,7 @@ const expectedIndexes: Record<string, IndexDescription[]> = {
     { key: { tripId: 1 }, name: "tripId" },
     { key: { destinationId: 1 }, name: "destinationId" },
   ],
+  lodgings: [{ key: { tripId: 1, destinationId: 1 }, name: "tripId_destinationId" }],
   itineraryDays: [{ key: { tripId: 1, order: 1 }, name: "tripId_order" }],
   activities: [
     { key: { tripId: 1 }, name: "tripId" },
@@ -140,11 +141,11 @@ describe("MongoDB schema migration", () => {
       .toArray();
 
     expect(collections.map(({ name }) => name).sort()).toEqual(
-      [...prdCollections, "outboxEvents", "storageDeletionJobs", "pushDevices", "rateLimits", "_migrations"].sort(),
+      [...prdCollections, "lodgings", "outboxEvents", "storageDeletionJobs", "pushDevices", "rateLimits", "_migrations"].sort(),
     );
     expect((await database.collection("_migrations").find().toArray()).map(({ id }) => id).sort()).toEqual(
       [MONGO_MIGRATION_ID, JOURNEY_MIGRATION_ID, ITINERARY_MIGRATION_ID, POST_PHOTO_MIGRATION_ID, STORAGE_DELETION_MIGRATION_ID,
-        PUBLICATION_AGENDA_MIGRATION_ID, OUTBOX_MIGRATION_ID, EXPENSE_PAYMENTS_MIGRATION_ID, PUSH_DEVICE_MIGRATION_ID, NOTIFICATION_INBOX_MIGRATION_ID, RATE_LIMIT_MIGRATION_ID, TRIP_OWNER_MIGRATION_ID, NOTIFICATION_RETENTION_MIGRATION_ID].sort(),
+        PUBLICATION_AGENDA_MIGRATION_ID, OUTBOX_MIGRATION_ID, EXPENSE_PAYMENTS_MIGRATION_ID, PUSH_DEVICE_MIGRATION_ID, NOTIFICATION_INBOX_MIGRATION_ID, RATE_LIMIT_MIGRATION_ID, TRIP_OWNER_MIGRATION_ID, NOTIFICATION_RETENTION_MIGRATION_ID, LODGING_MIGRATION_ID].sort(),
     );
   });
 
