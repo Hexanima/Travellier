@@ -1,6 +1,7 @@
 export { Avatar } from "./Avatar.js";
 export { Button } from "./Button.js";
 export type { ButtonProps } from "./Button.js";
+export { DateField, DateTimeField, TimeField } from "./DateField.js";
 export { Feedback, LoadingState } from "./Feedback.js";
 export type { FeedbackProps, FeedbackVariant, LoadingStateProps } from "./Feedback.js";
 export { PasswordField, SelectField, TextAreaField, TextField } from "./FormField.js";

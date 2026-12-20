@@ -141,7 +141,7 @@ describe("App activity integration", () => {
       expect(modal()).toBe(false); expect(posts(fetch)).toHaveLength(1);
       for (const [name, value] of [["title", "Museo nuevo"], ["durationHours", "1"], ["durationMinutes", "30"]]) expect(container.querySelector(`[name="${name}"]`)).toHaveProperty("value", value);
       expect(container.querySelector('[name="time"]')).toHaveProperty("value", toLocalDateTime("2026-09-25T13:30:00.000Z", Intl.DateTimeFormat().resolvedOptions().timeZone).slice(11));
-      expect(container.querySelector('[name="date"]')).toHaveProperty("value", "2026-09-25");
+      expect(container.querySelector('[name="date"]')).toHaveProperty("value", "25/09/2026");
       expect(container.textContent).not.toContain("Actividad guardada"); expect(container.querySelector(`[data-itinerary-item="${itineraryId(30)}"]`)).toBeNull();
     });
     it("confirming resends the exact snapshot and the 201 leaves the card with Voy without an extra participation read", async () => {

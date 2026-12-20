@@ -1,4 +1,5 @@
 import { validateActivitySchedule, type ItineraryDay, type ObjectId } from "app-domain";
+import { dateProblem, timeProblem } from "../components/date-text.js";
 import type { ActivityInput, ActivityResponse } from "./trip-activity-api.js";
 import type { ItineraryDayResponse } from "./trip-itinerary-api.js";
 import type { ItinerarySegment } from "./trip-itinerary-view.js";
@@ -29,8 +30,9 @@ export const canonicalDays = (days: ItineraryDayResponse[]): ItineraryDay[] => d
 export const prepareActivityInput = (values: ActivityFormValues, context: ActivityFormContext, operation: "create" | "edit" = "create"): ActivityFormResult => {
   const errors: Record<string, string> = {};
   if (!values.title.trim()) errors.title = "Ingresá un título.";
-  if (!values.date) errors.date = "Ingresá la fecha.";
-  if (!values.time) errors.time = "Ingresá la hora.";
+  const wrongDate = dateProblem(values.date), wrongTime = timeProblem(values.time);
+  if (wrongDate) errors.date = wrongDate;
+  if (wrongTime) errors.time = wrongTime;
   // Local shape only: fitting the destination window is decided by the backend.
   const duration = parseDurationInput({ hours: values.durationHours, minutes: values.durationMinutes });
   if (!duration.ok) Object.assign(errors, duration.errors);
@@ -39,7 +41,7 @@ export const prepareActivityInput = (values: ActivityFormValues, context: Activi
   const local = `${values.date}T${values.time}`;
   const candidates = values.originalScheduledAt && toLocalDateTime(values.originalScheduledAt, context.timeZone) === local
     ? [new Date(values.originalScheduledAt)] : parseLocalDateTimeCandidates(local, context.timeZone);
-  if (candidates.length === 0) return { ok: false, errors: { scheduledAt: "Ingresá una fecha y hora válidas en tu zona local." } };
+  if (candidates.length === 0) return { ok: false, errors: { scheduledAt: "Esa hora no existe ese día por el cambio de horario. Elegí otra." } };
   const { selection } = context;
   const days = canonicalDays(context.days);
   for (const scheduledAt of candidates) {

@@ -31,6 +31,15 @@ afterEach(async () => {
 });
 
 const setField = async (container: HTMLElement, name: string, value: string) => {
+  // Fecha y hora son dos campos: «2026-10-01T12:00» completa los dos y «» los vacía.
+  if (name === "departureAt" || name === "arrivalAt") {
+    const [date = "", time = ""] = value.split("T");
+    await write(container, name, date); await write(container, `${name}-time`, time);
+    return;
+  }
+  await write(container, name, value);
+};
+const write = async (container: HTMLElement, name: string, value: string) => {
   const field = container.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement;
   await act(async () => {
     const prototype = field.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -77,7 +86,8 @@ describe("TransportForm", () => {
         expect.objectContaining({ departureAt: current.departureAt, arrivalAt: current.arrivalAt, details: current.details }));
       // La zona se conserva, pero no se muestra su nombre técnico: lo prueban los horarios de abajo.
       expect(container.textContent).not.toContain(openingZone);
-      expect(container.querySelector('[name="departureAt"]')).toHaveProperty("value", "2026-10-04T03:00");
+      expect(container.querySelector('[name="departureAt"]')).toHaveProperty("value", "04/10/2026");
+      expect(container.querySelector('[name="departureAt-time"]')).toHaveProperty("value", "03:00");
       process.env.TZ = "Asia/Tokyo";
       await setField(container, "step-line-0", "2");
       await submit(container);
@@ -258,6 +268,17 @@ describe("TransportForm", () => {
     await click(container, "Quitar tramo 1");
     expect(container.querySelectorAll('[name^="step-line-"]')).toHaveLength(1);
     expect((container.querySelector('[name="step-line-0"]') as HTMLInputElement).value).toBe("8");
+  });
+
+  it("explains a day that does not exist instead of a generic error", async () => {
+    const { container, createTransport } = await render();
+    await fillRoute(container);
+    await setField(container, "departureAt", "30/02/2027T04:00");
+    await submit(container);
+    expect(container.textContent).toContain("Febrero de 2027 tiene 28 días.");
+    expect(container.querySelector('[name="departureAt"]')).toHaveProperty("value", "30/02/2027");
+    expect(container.querySelector('[name="departureAt-time"]')?.getAttribute("aria-invalid")).toBe("false");
+    expect(createTransport).not.toHaveBeenCalled();
   });
 
   it("shows temporal errors before saving and sends no request", async () => {

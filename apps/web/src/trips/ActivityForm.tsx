@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, TextAreaField, TextField } from "../components/index.js";
+import { Button, DateField, Feedback, TextAreaField, TextField, TimeField } from "../components/index.js";
 import { initialActivityValues, prepareActivityInput, type ActivityFormContext, type ActivityFormValues } from "./activity-form-state.js";
 import type { ActivityInput, ActivityResponse, TripActivityApi } from "./trip-activity-api.js";
 import type { TripFailure } from "./trip-management-api.js";
@@ -106,10 +106,10 @@ export function ActivityForm({ context, activities, existing, knownActivities = 
       : `Podés planear algo entre el ${clock(context.selection.startsAt)}${context.selection.endsAt ? ` y el ${clock(context.selection.endsAt)}` : " en adelante"}.`}</p>
     <TextField label="Título" name="title" value={values.title} required loading={saving} error={errors.title} onChange={(event) => update("title", event.target.value)} />
     <div className="activity-date-time">
-      <TextField label="Fecha" name="date" type="date" value={values.date} required loading={saving} error={errors.date}
-        onChange={(event) => update("date", event.target.value)} />
-      <TextField label="Hora prevista" name="time" type="time" value={values.time} required loading={saving}
-        error={errors.time ?? errors.scheduledAt ?? errors.dayId} onChange={(event) => update("time", event.target.value)} />
+      <DateField label="Fecha" name="date" value={values.date} required loading={saving} error={errors.date}
+        onChange={(value) => update("date", value)} />
+      <TimeField label="Hora prevista" name="time" value={values.time} required loading={saving}
+        error={errors.time ?? errors.scheduledAt ?? errors.dayId} onChange={(value) => update("time", value)} />
     </div>
     <fieldset className="activity-duration" disabled={saving}>
       <legend>Duración estimada · opcional</legend>

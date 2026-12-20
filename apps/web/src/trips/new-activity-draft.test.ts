@@ -72,7 +72,7 @@ describe("resolveNewActivity", () => {
   it("rejects a local time that does not exist (DST gap)", () => {
     const slice = [day(4, "2026-03-08T00:00:00.000Z", "2026-03-09T00:00:00.000Z")];
     expect(resolve(draft({ date: "2026-03-08", time: "02:30" }), slice, "America/New_York"))
-      .toEqual({ ok: false, errors: { scheduledAt: "Ingresá una fecha y hora válidas en tu zona local." } });
+      .toEqual({ ok: false, errors: { scheduledAt: "Esa hora no existe ese día por el cambio de horario. Elegí otra." } });
   });
   it("explains that transports are needed first when there are no activity slices", () => {
     const message = "Todavía no hay franjas de actividad: cargá los transportes primero.";
@@ -94,7 +94,7 @@ describe("parseNewActivity (itinerary not loaded)", () => {
     expect(parseNewActivity(draft({ title: " ", durationMinutes: "75" }), buenosAires)).toEqual({ ok: false,
       errors: { title: "Ingresá un título para la actividad.", durationMinutes: "Ingresá minutos enteros entre 0 y 59." } });
     expect(parseNewActivity(draft({ date: "2026-03-08", time: "02:30" }), "America/New_York")).toEqual({ ok: false,
-      errors: { scheduledAt: "Ingresá una fecha y hora válidas en tu zona local." } });
+      errors: { scheduledAt: "Esa hora no existe ese día por el cambio de horario. Elegí otra." } });
   });
 });
 

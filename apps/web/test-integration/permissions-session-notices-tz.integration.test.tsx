@@ -268,7 +268,7 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
       await waitFor(() => document.querySelector('.activity-dialog [name="title"]') !== null, "formulario de edicion");
       // El formulario muestra la hora local del mismo instante.
       expect((document.querySelector('.activity-dialog [name="time"]') as HTMLInputElement).value).toBe(localTime(madrugada));
-      expect((document.querySelector('.activity-dialog [name="date"]') as HTMLInputElement).value).toBe(day);
+      expect((document.querySelector('.activity-dialog [name="date"]') as HTMLInputElement).value).toBe(day.split("-").reverse().join("/"));
       await type("title", "Madrugada larga", document.querySelector(".activity-dialog")!);
       await submit(document.querySelector(".activity-dialog")!);
       await waitForText("Actividad guardada.");

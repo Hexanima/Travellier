@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, SelectField, TextField } from "../components/index.js";
+import { Button, DateTimeField, Feedback, SelectField, TextField, TimeField } from "../components/index.js";
 import type { JourneyTransport, TransportDirection, TransportType, TripJourneyApi } from "./trip-journey-api.js";
 import { costMessages, formValuesFromTransport, prepareTransportInput, type DestinationNeighbors, type TransportFormValues, type UrbanStepFormValues } from "./transport-form-state.js";
 import { currentTimeZone } from "./transport-local-time.js";
@@ -124,12 +124,12 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
       <div className="journey-field-grid">
         <TextField label={placeLabel("departure")} name="departurePlace" value={values.departurePlace}
           error={errors.departurePlace} loading={saving} onChange={(event) => update("departurePlace", event.target.value)} />
-        <TextField label="Fecha y hora de salida" name="departureAt" type="datetime-local" value={values.departureAt}
-          error={errors.departureAt} loading={saving} onChange={(event) => update("departureAt", event.target.value)} />
+        <DateTimeField label="Fecha y hora de salida" timeLabel="Hora de salida" name="departureAt" value={values.departureAt}
+          error={errors.departureAt} loading={saving} onChange={(value) => update("departureAt", value)} />
         <TextField label={placeLabel("arrival")} name="arrivalPlace" value={values.arrivalPlace}
           error={errors.arrivalPlace} loading={saving} onChange={(event) => update("arrivalPlace", event.target.value)} />
-        <TextField label="Fecha y hora de llegada" name="arrivalAt" type="datetime-local" value={values.arrivalAt}
-          error={errors.arrivalAt} loading={saving} onChange={(event) => update("arrivalAt", event.target.value)} />
+        <DateTimeField label="Fecha y hora de llegada" timeLabel="Hora de llegada" name="arrivalAt" value={values.arrivalAt}
+          error={errors.arrivalAt} loading={saving} onChange={(value) => update("arrivalAt", value)} />
       </div>
       {isFlight ? <TextField label="Número de vuelo (opcional)" name="flightNumber" value={values.flightNumber}
         error={errors["details.flightNumber"]} loading={saving} onChange={(event) => update("flightNumber", event.target.value)} /> : null}
@@ -176,9 +176,9 @@ export function TransportForm({ tripId, destinationId, direction, existing, comp
                 <TextField label="Parada de destino" name={`step-toStop-${index}`} value={step.toStop}
                   error={errors[`details.steps[${index}].toStop`]} loading={saving}
                   onChange={(event) => updateStep(index, "toStop", event.target.value)} />
-                <TextField label="Hora estimada" name={`step-estimatedTime-${index}`} type="time" value={step.estimatedTime}
+                <TimeField label="Hora estimada" name={`step-estimatedTime-${index}`} value={step.estimatedTime}
                   error={errors[`details.steps[${index}].estimatedTime`]} loading={saving}
-                  onChange={(event) => updateStep(index, "estimatedTime", event.target.value)} />
+                  onChange={(value) => updateStep(index, "estimatedTime", value)} />
                 {step.estimatedAt ? <p>Horario confirmado: {new Date(step.estimatedAt).toLocaleString("es-AR", { timeZone: values.timeZone })}</p> : null}
               </div>
             </div>

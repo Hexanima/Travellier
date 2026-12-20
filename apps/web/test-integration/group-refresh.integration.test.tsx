@@ -293,7 +293,7 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       const created = expectOk(await harness.http(group.admin.token, "POST", "/trips", { name, primaryDestination: "Córdoba" }), 201).json.trip;
       return { id: created.id as string, destinationId: created.primaryDestination.id as string };
     };
-    const directions = () => Array.from(document.querySelectorAll<HTMLElement>(".journey-direction"));
+    const directions = () => Array.from(document.querySelectorAll<HTMLElement>(".journey-direction:not(.journey-lodging)"));
     const openJourney = async (tripId: string) => {
       await open(group.admin, `/trips/${tripId}/journey`);
       await waitFor(() => directions().length === 2, "formularios de transporte");
@@ -316,7 +316,10 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       expect(outbound.querySelector('[name="costCurrency"]')).not.toBeNull();
       const fill = async (form: HTMLElement, [departureAt, arrivalAt]: readonly [string, string], cost: string, currency: string) => {
         await type("departurePlace", "EZE", form); await type("arrivalPlace", "COR", form);
-        await type("departureAt", localDateTime(departureAt), form); await type("arrivalAt", localDateTime(arrivalAt), form);
+        for (const [name, at] of [["departureAt", departureAt], ["arrivalAt", arrivalAt]] as const) {
+          const [date, time] = localDateTime(at).split("T") as [string, string];
+          await type(name, date, form); await type(`${name}-time`, time, form);
+        }
         await type("costPerPerson", cost, form);
         if (currency) await type("costCurrency", currency, form);
       };

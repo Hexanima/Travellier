@@ -258,6 +258,33 @@
   border-color: var(--ui-color-danger);
 }
 
+.ui-date-control { position: relative; min-width: 0; }
+.ui-date-control .ui-control { padding-right: 40px; }
+/* Sin contenido a la vista ni al toque: solo presta su calendario y el lugar donde se abre. */
+.ui-date-control__native { position: absolute; inset: auto 0 0 auto; width: 48px; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.ui-date-control__open {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 0;
+  background: transparent;
+  color: var(--ui-color-brand);
+  cursor: pointer;
+}
+.ui-date-control__open:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.ui-date-control__open:disabled { color: var(--ui-color-muted); cursor: not-allowed; }
+.ui-date-time { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: var(--ui-space-2); }
+.ui-date-time > .ui-control { padding-inline: var(--ui-space-2); text-align: center; }
+/* En pantallas chicas el año entero tiene que entrar al lado de la hora. */
+@media (max-width: 359px) {
+  .ui-date-time { grid-template-columns: minmax(0, 1fr) 72px; }
+  .ui-date-time .ui-date-control .ui-control { padding-left: 12px; }
+}
+
 .ui-control--textarea {
   min-height: 104px;
   resize: vertical;

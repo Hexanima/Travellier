@@ -79,7 +79,7 @@ describe("SpontaneousActivityForm", () => {
   });
   it("preloads the current date and time in the device zone, with an empty title and duration", async () => {
     const { container } = await open();
-    expect(field(container, "date").value).toBe("2026-09-25");
+    expect(field(container, "date").value).toBe("25/09/2026");
     expect(field(container, "time").value).toBe("12:30");
     expect(field(container, "title").value).toBe("");
     expect(field(container, "durationHours").value).toBe(""); expect(field(container, "durationMinutes").value).toBe("");
@@ -92,7 +92,7 @@ describe("SpontaneousActivityForm", () => {
     expect(container.querySelector('[name="description"], [name="mapsUrl"]')).toBeNull();
     expect(container.textContent).not.toMatch(/Usar inicio de franja|Descripción|Maps/);
     expect(container.querySelector("fieldset legend")?.textContent).toBe("Duración estimada · opcional");
-    expect(Array.from(container.querySelectorAll("input")).map((input) => input.name)).toEqual(["title", "date", "time", "durationHours", "durationMinutes"]);
+    expect(Array.from(container.querySelectorAll("input:not([aria-hidden])")).map((input) => (input as HTMLInputElement).name)).toEqual(["title", "date", "time", "durationHours", "durationMinutes"]);
   });
   it("Accept stores the activity in the draft without a duration, drops nothing else and returns to the composer with a notice and focus", async () => {
     const { container, itineraryGet } = await open();

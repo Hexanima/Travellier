@@ -53,7 +53,16 @@ async function render(options: { trip?: unknown; tripFailure?: unknown; destinat
   return { container, get, listDestinations, listTransports, createDestination, deleteDestination, createTransport, updateTransport };
 }
 
-const change = async (form: HTMLFormElement, name: string, value: string) => act(async () => {
+const change = async (form: HTMLFormElement, name: string, value: string) => {
+  // Fecha y hora son dos campos: «2026-10-01T12:00» completa los dos y «» los vacía.
+  if (name === "departureAt" || name === "arrivalAt") {
+    const [date = "", time = ""] = value.split("T");
+    await write(form, name, date); await write(form, `${name}-time`, time);
+    return;
+  }
+  await write(form, name, value);
+};
+const write = async (form: HTMLFormElement, name: string, value: string) => act(async () => {
   const input = form.querySelector(`[name="${name}"]`) as HTMLInputElement;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));

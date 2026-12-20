@@ -133,7 +133,7 @@ describe("ActivityForm", () => {
     expect(container.querySelector("select")).toBeNull();
     expect(container.textContent).not.toContain("Tipo de actividad");
     expect(container.textContent).not.toContain("Espontánea");
-    expect(container.querySelector('[name="date"]')).toHaveProperty("value", "2026-09-25");
+    expect(container.querySelector('[name="date"]')).toHaveProperty("value", "25/09/2026");
     expect(container.querySelector('[name="time"]')).toHaveProperty("value", "");
     expect(container.textContent).toContain("Hora prevista");
     await field(container, "title", "Almuerzo"); await submit(container);
@@ -206,7 +206,7 @@ describe("ActivityForm", () => {
       expect(document.body.textContent).toContain("Paseo por el centro"); expect(document.body.textContent).toContain("Visita al museo");
       await press("Conservar mi participación actual");
       expect(dialogs()).toHaveLength(0); expect(create).toHaveBeenCalledTimes(1); expect(onSaved).not.toHaveBeenCalled();
-      for (const [name, value] of [["title", "Museo"], ["time", "09:00"], ["durationHours", "1"], ["durationMinutes", "30"], ["date", "2026-09-25"]])
+      for (const [name, value] of [["title", "Museo"], ["time", "09:00"], ["durationHours", "1"], ["durationMinutes", "30"], ["date", "25/09/2026"]])
         expect(container.querySelector(`[name="${name}"]`)).toHaveProperty("value", value);
     });
     it("confirming resends the same input with the exact confirmation and publishes the activity with its participation", async () => {

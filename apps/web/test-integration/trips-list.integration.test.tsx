@@ -139,11 +139,13 @@ describe("T104 Mis viajes: Activos y Finalizados (cliente conectado)", () => {
     await openTrip("Se termina");
     await waitFor(() => linkByText("Destinos y estadía") !== undefined, "enlace de destinos y transportes");
     await clickLink("Destinos y estadía");
-    await waitFor(() => document.querySelectorAll(".journey-direction").length === 2, "formularios de transporte");
-    const returnForm = document.querySelectorAll(".journey-direction")[1] as HTMLElement;
+    await waitFor(() => document.querySelectorAll(".journey-direction:not(.journey-lodging)").length === 2, "formularios de transporte");
+    const returnForm = document.querySelectorAll(".journey-direction:not(.journey-lodging)")[1] as HTMLElement;
     await waitFor(() => (returnForm.querySelector('[name="departureAt"]') as HTMLInputElement).value !== "", "transporte de vuelta cargado");
-    await type("departureAt", localDateTime(at(-1, 18)), returnForm);
-    await type("arrivalAt", localDateTime(at(-1, 20)), returnForm);
+    for (const [name, hours] of [["departureAt", 18], ["arrivalAt", 20]] as const) {
+      const [date, time] = localDateTime(at(-1, hours)).split("T") as [string, string];
+      await type(name, date, returnForm); await type(`${name}-time`, time, returnForm);
+    }
     await submit(returnForm);
     await waitForText("Transporte guardado.");
     // El servidor guardo la nueva llegada y el viaje ya no tiene nada en el futuro.

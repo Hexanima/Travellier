@@ -1,4 +1,5 @@
 import { resolveActivityDayId, validateActivitySchedule, type ObjectId } from "app-domain";
+import { dateProblem, timeProblem } from "../components/date-text.js";
 import { formatDuration, parseDurationInput } from "./activity-duration.js";
 import { canonicalDays } from "./activity-form-state.js";
 import type { NewActivityDraft, ResolvedNewActivity } from "./post-draft.js";
@@ -20,13 +21,14 @@ type LocalParts = { ok: true; candidates: Date[]; durationMinutes: number | null
 const localParts = (draft: NewActivityDraft, timeZone: string): LocalParts => {
   const errors: Record<string, string> = {};
   if (!draft.title.trim()) errors.title = "Ingresá un título para la actividad.";
-  if (!draft.date) errors.date = "Ingresá la fecha.";
-  if (!draft.time) errors.time = "Ingresá la hora.";
+  const wrongDate = dateProblem(draft.date), wrongTime = timeProblem(draft.time);
+  if (wrongDate) errors.date = wrongDate;
+  if (wrongTime) errors.time = wrongTime;
   const duration = parseDurationInput({ hours: draft.durationHours, minutes: draft.durationMinutes });
   if (!duration.ok) Object.assign(errors, duration.errors);
   if (Object.keys(errors).length) return { ok: false, errors };
   const candidates = parseLocalDateTimeCandidates(`${draft.date}T${draft.time}`, timeZone);
-  if (candidates.length === 0) return { ok: false, errors: { scheduledAt: "Ingresá una fecha y hora válidas en tu zona local." } };
+  if (candidates.length === 0) return { ok: false, errors: { scheduledAt: "Esa hora no existe ese día por el cambio de horario. Elegí otra." } };
   return { ok: true, candidates, durationMinutes: duration.ok ? duration.value : null };
 };
 
