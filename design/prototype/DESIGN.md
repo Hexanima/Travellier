@@ -139,6 +139,18 @@ components:
 
 **Estado · 2026-10-11:** diseño aprobado y fijado por el usuario junto con el PRD v1 como referencia de implementación. Conservar este sistema y los flujos de `public/`; cambiar diseño o reglas requiere solicitud o aprobación explícita del usuario. No implica integración productiva ni tareas completadas.
 
+## Cambios autorizados a la app · 2026-12-20
+
+El usuario pidió evaluar el diseño y corregirlo donde estuviera mal. Estas decisiones rigen la app productiva (`apps/web`) y prevalecen sobre lo que sigue; el prototipo de `public/` no se modificó.
+
+- **Un solo botón principal por pantalla o diálogo.** Las demás acciones usan el secundario (borde) o el discreto (sin relleno ni borde, 44px). Eliminar, salir y expulsar llevan texto de peligro sobre superficie blanca; el relleno rojo queda para la confirmación.
+- **Navegación inferior** Viajes/Avisos/Perfil: superficie blanca con borde superior, ícono de 24px y etiqueta caption, selección soft/navy y punto de peligro para avisos nuevos. Reemplaza a Viajes/Descubrir/Perfil.
+- **Cabecera del viaje:** «Volver», Actualizar y Configuración comparten la fila superior (íconos de 44px con nombre accesible); debajo, el nombre a 24/32 (20/28 bajo 360px).
+- **Personas:** avatar circular con iniciales (40px, o 28px en comentarios y asistencia) sobre soft/navy, con nombre y fecha al lado.
+- **Viaje en curso:** tarjeta con superficie de marca, como el destino; las demás conservan la superficie blanca.
+- **Íconos** SVG propios de trazo 1.75 en lugar de caracteres. Los enlaces dentro de tarjetas no se subrayan.
+- **Comentarios y continuaciones** son filas con divisor, no tarjetas dentro de tarjetas.
+
 ## Overview
 
 **Creative North Star: "El Travellier original, en azul"**

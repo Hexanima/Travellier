@@ -10,6 +10,8 @@
 
 **Cambios aprobados · 2026-11-12:** al resolver `docs/REVISION_PENDIENTE.md`, el usuario define contenido mínimo, límites, edición por autor y eliminación de recuerdos y comentarios (§3.6), conversión de fotos (§3.7), validación de importes, modo de gastos solo para admins y quitar el gasto (§3.2, §3.3, §3.8), fin del viaje sin vuelta y listado (§3.2), día inicial y botón Atrás (§3.4), tarjeta de lugar sin mapa embebido (§3.6), avisos nuevos y retención (§7) y la exportación de transportes al calendario (§7). Estas decisiones no acreditan implementación.
 
+**Cambios aprobados · 2026-12-20:** tras la auditoría de la interfaz, el usuario autoriza corregir también el diseño aprobado: navegación principal inferior, quién va a cada actividad, autor y tarjetas del diario, orden de Mis viajes, resúmenes de transportes y textos de los avisos (§3.4 «Navegación visual acordada», §3.6 y §7). No acredita verificación en dispositivos reales.
+
 **Referencia de diseño aprobada:** [prototipo navegable](../../../design/prototype/README.md), conservado en `design/prototype/public/`. El usuario aprobó su identidad azul y los flujos explorables el 2026-10-11. La [evaluación contra este PRD](../../../design/prototype/PRD-AUDIT.md) distingue cobertura, diferencias observadas y servicios simulados; la aprobación visual no acredita cumplimiento total ni implementación productiva. Se mantiene este PRD y el original, sin nuevas copias de versión.
 
 ## Tabla de contenidos
@@ -274,7 +276,13 @@ Cada día muestra:
 
 #### Navegación visual acordada
 
-- **Itinerario / Diario / Grupo** son pestañas del mismo Trip, con cabecera y selección consistentes, no páginas de listado independientes. Diario conserva sus pestañas **Posts / Fotos** al cambiar entre ambas.
+- **Itinerario / Diario / Grupo** son pestañas del mismo Trip, con cabecera y selección consistentes, no páginas de listado independientes. Diario conserva sus pestañas **Recuerdos / Fotos** al cambiar entre ambas. En los textos de la app un post se llama siempre «recuerdo» y el que nace de otro, «continuación».
+- **Viajes / Avisos / Perfil** forman la barra inferior, visible solo en esas tres pantallas; dentro de un viaje mandan sus propias pestañas. «Cerrar sesión» está en Perfil. Avisos muestra un punto cuando hay alguno posterior al último visto por esa cuenta en ese dispositivo; abrirlos lo apaga y no cambia participaciones ni la marca «Modificado».
+- Mis viajes ordena los activos: primero los que ya empezaron (con el distintivo «En curso»), después los próximos por fecha y al final los que no tienen fechas. Los finalizados van del más reciente al más antiguo.
+- El itinerario muestra primero el destino, los días y los planes; los gastos y costos del viaje, el calendario y la exportación van después.
+- Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
+- El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
+- Destinos y transportes muestra cada tramo resumido y abre su formulario al agregar o editar.
 - Los detalles y formularios se abren fuera de las pestañas. Volver restaura el origen, destino, día, pestaña y posición de lectura; volver desde las pestañas raíz sale a Mis viajes.
 - Cambiar de día en el itinerario conserva el scroll del contenido y de la tira de fechas. Elegir nuevamente el mismo día no reinicia la vista.
 - Al abrir el itinerario se muestra el día de hoy si pertenece al viaje; si no, su primer día.
@@ -936,7 +944,7 @@ Integradas con el ciclo de vida del Trip. Eventos que disparan notificación a l
 - Transferencia de titularidad (solo al nuevo titular).
 - Nuevo comentario en un post.
 
-Los textos del push y del centro de avisos de la app son los mismos. Los avisos se conservan 90 días y luego se eliminan. Un aviso que la app no reconoce se omite sin impedir mostrar los demás.
+El push y el centro de avisos informan los mismos eventos. El push usa un texto genérico, sin nombres ni contenido; el centro de avisos agrega el viaje, la persona y la actividad o el recuerdo con lo que esa persona puede leer en ese momento, y conserva el texto genérico si no puede leerlo. Los avisos se conservan 90 días y luego se eliminan. Un aviso que la app no reconoce se omite sin impedir mostrar los demás.
 
 Implementación: AWS SNS o un servicio de push (Firebase Cloud Messaging) invocado desde Lambda al ocurrir cada evento.
 
@@ -990,13 +998,13 @@ El archivo `.ics` se guarda o comparte desde el dispositivo. Un archivo `.ics` y
 | AUTH-01 | Registrarse solo requiere email y contraseña; la cuenta puede iniciar sesión y usar la app sin verificar el correo. |
 | NOT-01 | Se notifican nuevas actividades y ediciones. Cada afectado por una desvinculación automática recibe el nuevo horario, los planes incompatibles y el motivo; no se notifica como desvinculado a quien conservó su participación. |
 | CAL-01 | Los eventos nativos vinculados se actualizan sin duplicar cuando cambia el plan; un archivo ICS descargado requiere nueva exportación/importación y no se anuncia como actualizado automáticamente. |
-| NAV-01 | Itinerario, Diario y Grupo comparten cabecera y pestañas; Diario conserva Posts/Fotos en ambos listados. Los detalles vuelven a su origen y las pestañas raíz salen a Mis viajes. |
+| NAV-01 | Itinerario, Diario y Grupo comparten cabecera y pestañas; Diario conserva Recuerdos/Fotos en ambos listados. Los detalles vuelven a su origen y las pestañas raíz salen a Mis viajes. |
 | NAV-02 | Cambiar de día mantiene el scroll del itinerario y de la tira de fechas; pulsar el día seleccionado no reinicia la vista. |
 | NAV-03 | El banner abre destinos ordenados con fechas/horarios derivados. Elegir uno lleva a su primer día; una fecha compartida conserva el destino elegido. Cerrar no cambia día ni scroll. |
 | NAV-04 | Un destino con transportes incompletos indica qué falta, sin inventar fechas ni habilitar un salto no disponible. |
 | POST-01 | El compositor tiene un solo Vincular a → Post / Actividad; esta última permite crear una espontánea. Un hijo solo apunta a su padre inmediato, admite ramas y no permite ciclos. |
 | POST-02 | Publicación automática e inmutable al editar; Diario y Fotos muestran lo más reciente primero y permiten publicar fuera del viaje sin ampliar el itinerario. |
-| POST-03 | Confirmar se hace al final del compositor, sin revisión intermedia; volver o un error conserva el borrador. Posts/Fotos del diario tienen acceso flotante a crear un recuerdo. |
+| POST-03 | Confirmar se hace al final del compositor, sin revisión intermedia; volver o un error conserva el borrador. Recuerdos/Fotos del diario tienen acceso flotante a crear un recuerdo. |
 | POST-04 | Los recuerdos de actividad y sus descendientes se proyectan bajo su actividad raíz, aunque se publiquen después. Solo los independientes se proyectan por publicación; el diario reúne todos. |
 | FOTO-01 | El detalle de actividad permite recorrer Recuerdos/Fotos de su cadena raíz y abrir el post de origen; la galería del Trip reúne fotos de posts, sin álbum independiente. |
 | FOTO-02 | La grid de Fotos alinea los elementos arriba y conserva filas de igual altura aun con títulos de varias líneas. |
