@@ -4,6 +4,7 @@ import { SignJWT } from "jose";
 import { UnknownError, err } from "app-domain";
 import { handleApiRequest } from "../app.js";
 import { createLambdaHandler } from "../lambda.js";
+import { FakeObjectStorage } from "../../test/fake-object-storage.js";
 import { PostFixture, domainId } from "../../test/post-fixture.js";
 
 describe("post HTTP API", () => {
@@ -38,7 +39,57 @@ describe("post HTTP API", () => {
     expect(JSON.parse(response.body)).toEqual({ post: edited });
     expect(JSON.parse((await f.request("GET", `${f.path()}/${post.id}`)).body))
       .toEqual({ post: edited, parent: null, children: [], rootActivityId: null });
-    expect(JSON.parse((await f.request("GET")).body)).toEqual({ posts: [edited] });
+    // The listing answers the card of each memory: the post plus its counters, its root activity and its cover.
+    expect(JSON.parse((await f.request("GET")).body))
+      .toEqual({ posts: [{ ...edited, likeCount: 0, commentCount: 0, descendantCount: 0, photoCount: 0, rootActivity: null, cover: null }] });
+  });
+
+  describe("cards of the diary listing (T155)", () => {
+    let fake: FakeObjectStorage;
+    beforeEach(async () => { fake = new FakeObjectStorage(); f.storage = fake; await f.reset(); });
+    afterAll(async () => { f.storage = undefined; await f.reset(); });
+    const photo = async (postId: string, order: number) => {
+      const _id = new ObjectId(), s3Key = `trips/${f.trip}/photos/${f.actor}/${_id}.jpg`;
+      await f.db.collection("postPhotos").insertOne({ _id, postId: new ObjectId(postId), tripId: f.trip, uploaderId: f.actor,
+        s3Key, order, uploadedAt: new Date("2026-10-04T12:00:00.000Z") });
+      return { id: _id.toHexString(), s3Key };
+    };
+
+    it("answers the counters, the root activity and the signed cover of each memory", async () => {
+      const activity = await f.api.createActivity!({ ...f.context(), dayId: domainId(f.day), title: "Cena", scheduledAt: f.occurrence });
+      if (!activity.ok || activity.value.outcome !== "created") throw new Error("Activity not created.");
+      const root = await create({ activityId: activity.value.activity.id });
+      const child = await create({ parentPostId: root.id });
+      await create({ parentPostId: child.id });
+      const first = await photo(root.id, 1); await photo(root.id, 2);
+      await f.db.collection("postLikes").insertOne({ _id: new ObjectId(), tripId: f.trip, postId: new ObjectId(root.id), userId: f.actor, createdAt: new Date() });
+      await f.db.collection("comments").insertOne({ _id: new ObjectId(), tripId: f.trip, postId: new ObjectId(child.id), authorId: f.actor, text: "Hola", createdAt: new Date() });
+      const posts = JSON.parse((await f.request("GET")).body).posts as Record<string, unknown>[];
+      const byId = Object.fromEntries(posts.map((post) => [post.id as string, post]));
+      expect(byId[root.id]).toMatchObject({ likeCount: 1, commentCount: 0, descendantCount: 2, photoCount: 2,
+        rootActivity: { id: activity.value.activity.id, title: "Cena" } });
+      expect(byId[child.id]).toMatchObject({ likeCount: 0, commentCount: 1, descendantCount: 1, photoCount: 0,
+        rootActivity: { id: activity.value.activity.id, title: "Cena" } });
+      const cover = byId[root.id]!.cover as { id: string; order: number; url: string; expiresAt: string };
+      expect(cover).toMatchObject({ id: first.id, order: 1 });
+      expect(cover.url.startsWith("https://")).toBe(true);
+      expect(new Date(cover.expiresAt).toISOString()).toBe(cover.expiresAt);
+      expect(Date.parse(cover.expiresAt)).toBeGreaterThan(Date.now());
+      // Only the cover of each memory is signed, never the rest of its photos.
+      expect(fake.downloads.map(({ objectKey }) => objectKey)).toEqual([first.s3Key]);
+      expect(byId[child.id]!.cover).toBeNull();
+    });
+
+    it("keeps hiding the memories of another Trip and denies a non member", async () => {
+      const post = await create();
+      const otherTrip = new ObjectId();
+      await f.db.collection("posts").insertOne({ _id: new ObjectId(), tripId: otherTrip, authorId: f.actor, description: "Ajeno",
+        mapsUrl: null, activityId: null, parentPostId: null, transportId: null, createdAt: new Date() });
+      const listed = JSON.parse((await f.request("GET")).body).posts as { id: string }[];
+      expect(listed.map((item) => item.id)).toEqual([post.id]);
+      const outsider = await f.request("GET", f.path(), undefined, new ObjectId());
+      expect(outsider.statusCode).toBe(404);
+    });
   });
 
   describe("expense in the post detail (T84)", () => {
@@ -136,10 +187,13 @@ describe("post HTTP API", () => {
     const a = await create({ parentPostId: root.id }), b = await create({ parentPostId: a.id }), d = await create({ parentPostId: a.id });
     const detail = JSON.parse((await f.request("GET", `${f.path()}/${a.id}`)).body);
     expect(detail.post).toEqual(a);
-    expect(detail.parent).toEqual({ id: root.id, authorId: root.authorId, createdAt: root.createdAt, description: root.description });
+    // `thumbnail` acompana al padre para la minitarjeta del recuerdo del que viene (null sin fotos o sin storage).
+    expect(detail.parent).toEqual({ id: root.id, authorId: root.authorId, createdAt: root.createdAt, description: root.description, thumbnail: null });
     expect(detail.children.map((c: { id: string }) => c.id)).toEqual([d.id, b.id]);
     expect(Object.keys(detail.children[0]).sort()).toEqual(["authorId", "createdAt", "description", "id"]);
     expect(detail.rootActivityId).toBe(all.activityId);
+    const stored = await f.db.collection("activities").findOne({ _id: new ObjectId(all.activityId as string) });
+    expect(detail.rootActivityTitle).toBe(stored!.title);
     expect(JSON.parse((await f.request("GET", `${f.path()}/${b.id}`)).body)).toMatchObject({ rootActivityId: all.activityId, children: [] });
     expect(JSON.parse((await f.request("GET", `${f.path()}/${root.id}`)).body)).toMatchObject({ parent: null });
     expect(JSON.parse((await f.request("GET", `${f.path()}/${all.parentPostId}`)).body))

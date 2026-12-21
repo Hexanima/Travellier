@@ -35,13 +35,13 @@ const text = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
 const times = () => Array.from(document.querySelectorAll("time")).map((item) => item.getAttribute("datetime"));
 
 describe("TransportDialog", () => {
-  it("shows type, origin to destination, exact ISO instants and the zone", async () => {
+  it("shows type, origin to destination, exact ISO instants and local hours, without the technical zone name", async () => {
     await mount(build());
     expect(document.querySelector("h3")!.textContent).toBe("Auto");
     expect(text()).toContain("Buenos Aires → Córdoba");
     expect(times()).toContain("2026-09-25T22:30:00.123Z");
     expect(times()).toContain("2026-09-26T05:15:00.456Z");
-    expect(text()).toContain(`Horarios en ${BA}`);
+    expect(text()).not.toContain(BA);
     expect(text()).toContain("19:30");
     expect(text()).toContain("02:15");
     expect(text()).not.toContain("Invalid");
@@ -120,6 +120,6 @@ describe("TransportDialog", () => {
     await mount(build());
     expect(text()).not.toContain("MEMORIAS");
     expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
-    expect(text()).toContain("Por día local");
+    expect(text()).toContain("Buenos Aires → Córdoba");
   });
 });

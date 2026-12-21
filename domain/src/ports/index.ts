@@ -7,6 +7,7 @@ export * from "./trip-member-management-port.js";
 export * from "./trip-management-port.js";
 export * from "./transport-write-port.js";
 export * from "./trip-journey-port.js";
+export * from "./trip-lodging-port.js";
 export * from "./trip-itinerary-query-port.js";
 export * from "./trip-deletion-port.js";
 export * from "./trip-activity-port.js";

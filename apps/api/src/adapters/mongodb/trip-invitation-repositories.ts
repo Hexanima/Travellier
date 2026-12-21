@@ -23,7 +23,6 @@ export const createMongoTripInvitationRepositories = (database: Db): {
   const trips = database.collection<{
     _id: MongoObjectId;
     inviteCode: string;
-    visibility?: "private" | "public";
     publicJoinLockId?: MongoObjectId;
   }>("trips");
   const members = database.collection<{
@@ -87,28 +86,6 @@ export const createMongoTripInvitationRepositories = (database: Db): {
           if (error instanceof TaggedError) return err(error);
           return err(unknownError());
         } finally { await session.endSession(); }
-      },
-      addPublicParticipant: async (tripId, userId, notify) => {
-        const session = database.client.startSession();
-        try {
-          const joined = await session.withTransaction(async () => {
-            // Change the Trip document to lock visibility until the membership transaction commits.
-            const publicTrip = await trips.findOneAndUpdate(
-              { _id: new MongoObjectId(tripId), visibility: "public" },
-              { $set: { publicJoinLockId: new MongoObjectId() } },
-              { session, projection: { _id: 1 } },
-            );
-            if (publicTrip === null) return undefined;
-
-            return upsertParticipant(new MongoObjectId(tripId), new MongoObjectId(userId), notify, session);
-          });
-          return ok(joined);
-        } catch (error) {
-          if (error instanceof MongoServerError && error.code === 11_000) return ok(false);
-          return err(unknownError());
-        } finally {
-          await session.endSession();
-        }
       },
     },
   };

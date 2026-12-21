@@ -77,6 +77,35 @@
   color: var(--ui-color-accent-contrast);
 }
 
+/* Eliminar o salir sin competir con la acción principal: borde y texto de peligro. El relleno rojo queda para la confirmación. */
+.ui-button--secondary[data-error="true"] {
+  border-color: var(--ui-color-border);
+  background: var(--ui-color-surface);
+  color: var(--ui-color-danger);
+}
+
+.ui-button--secondary[data-error="true"]:where(:hover:not(:disabled)) { background: var(--ui-color-danger-surface); }
+
+/* Acción sin relleno ni borde, para las que acompañan un contenido (me gusta, editar un comentario). */
+.ui-button--quiet {
+  min-height: 44px;
+  padding: 0 var(--ui-space-3);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-color-brand);
+}
+
+.ui-button--quiet:where(:hover:not(:disabled)) { border-color: transparent; background: var(--ui-color-soft); }
+.ui-button--quiet[data-error="true"] { border-color: transparent; background: transparent; color: var(--ui-color-danger); }
+.ui-button--quiet[data-error="true"]:where(:hover:not(:disabled)) { background: var(--ui-color-danger-surface); }
+
+.ui-icon { flex: none; width: 20px; height: 20px; }
+.ui-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ui-avatar { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--ui-radius-pill); background: var(--ui-color-soft); color: var(--ui-color-brand); font-size: .875rem; line-height: 1; font-weight: 700; }
+.ui-avatar::before { content: attr(data-initials); }
+.ui-avatar--small { width: 28px; height: 28px; font-size: .75rem; }
+
 .ui-button:disabled,
 .ui-button[aria-disabled="true"] {
   border-color: var(--ui-color-soft);
@@ -229,6 +258,33 @@
   border-color: var(--ui-color-danger);
 }
 
+.ui-date-control { position: relative; min-width: 0; }
+.ui-date-control .ui-control { padding-right: 40px; }
+/* Sin contenido a la vista ni al toque: solo presta su calendario y el lugar donde se abre. */
+.ui-date-control__native { position: absolute; inset: auto 0 0 auto; width: 48px; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.ui-date-control__open {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  padding: 0;
+  background: transparent;
+  color: var(--ui-color-brand);
+  cursor: pointer;
+}
+.ui-date-control__open:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.ui-date-control__open:disabled { color: var(--ui-color-muted); cursor: not-allowed; }
+.ui-date-time { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: var(--ui-space-2); }
+.ui-date-time > .ui-control { padding-inline: var(--ui-space-2); text-align: center; }
+/* En pantallas chicas el año entero tiene que entrar al lado de la hora. */
+@media (max-width: 359px) {
+  .ui-date-time { grid-template-columns: minmax(0, 1fr) 72px; }
+  .ui-date-time .ui-date-control .ui-control { padding-left: 12px; }
+}
+
 .ui-control--textarea {
   min-height: 104px;
   resize: vertical;
@@ -326,7 +382,7 @@
 }
 
 .ui-modal__title { margin: 0; font-size: 1.25rem; }
-.ui-modal__close { min-width: 44px; min-height: 44px; background: var(--ui-color-surface); color: var(--ui-color-text); }
+.ui-modal__close { min-width: 44px; min-height: 44px; font-size: 1.25rem; line-height: 1; background: var(--ui-color-surface); color: var(--ui-color-text); }
 .ui-modal__error { margin: var(--ui-space-3) 0 0; }
 .ui-modal__content {
   min-inline-size: 0;

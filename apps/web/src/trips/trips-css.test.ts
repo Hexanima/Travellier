@@ -86,15 +86,11 @@ describe("Mis viajes y Explorar", () => {
     expect(app).not.toContain(".trips-panel--catalog .trips-empty .ui-button");
     expect(app).not.toMatch(/^\.ui-button \{[^}]*width: 100%/m);
   });
-  it("la navegación Cuenta agrupa botones de 52px al ancho disponible con gap de 12px", () => {
-    const link = ruleBody(app, ".trips-panel--catalog .trips-secondary a");
-    expect(link).toContain("min-height: 52px");
-    expect(link).toContain("display: inline-flex");
-    expect(link).toContain("width: 100%");
-    const group = ruleBody(app, ".trips-panel--catalog .trips-secondary");
-    expect(group).toContain("display: grid");
-    expect(group).toContain("gap: 12px");
-    expect(ruleBody(app, ".trips-panel--catalog .trips-secondary .ui-button")).toContain("width: 100%");
+  it("el viaje en curso usa la superficie de marca con texto legible sobre ella", () => {
+    const ongoing = ruleBody(app, ".trips-panel--catalog .trips-item--ongoing");
+    expect(ongoing).toContain("background: var(--ui-color-brand)");
+    expect(ongoing).toContain("color: var(--ui-color-accent-contrast)");
+    expect(ruleBody(app, ".trips-panel--catalog .trips-item--ongoing :is(.trips-destination, .trips-dates, .trips-description, .trips-ongoing)")).toContain("color: var(--ui-color-on-brand-muted)");
   });
   it("el vacío es una tarjeta con h2 18/26/700", () => {
     const heading = ruleBody(app, ".trips-panel--catalog .trips-empty h2");
@@ -115,16 +111,6 @@ describe("Crear, configurar y unirse", () => {
     expect(name).toContain("font-size: 0.875rem");
     expect(name).toContain("line-height: 1.25rem");
     expect(name).toContain("color: var(--ui-color-muted)");
-  });
-  it("la vista pública es tarjeta de marca con radio card, padding 24 y descripción on-brand-muted", () => {
-    const preview = ruleBody(app, ".trip-form-panel .trip-public-preview");
-    expect(preview).toContain("background: var(--ui-color-brand)");
-    expect(preview).toContain("color: var(--ui-color-accent-contrast)");
-    expect(preview).toContain("border-radius: var(--ui-radius-card)");
-    expect(preview).toContain("padding: 24px");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .trips-description")).toContain("color: var(--ui-color-on-brand-muted)");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .trips-destination")).toContain("color: var(--ui-color-on-brand-muted)");
-    expect(ruleBody(app, ".trip-form-panel .trip-public-preview .ui-button")).toContain("width: 100%");
   });
   it("la unión por link usa un panel propio con botón de ancho completo", () => {
     expect(ruleBody(app, ".invite-panel .ui-button")).toContain("width: 100%");
@@ -234,7 +220,7 @@ describe("invariantes y reglas compartidas", () => {
       expect(rule.body).toContain("var(--ui-color-focus)");
       expect(rule.body).toContain("outline-offset: 3px");
       // Sobre la tarjeta de marca el contorno solo no contrasta: un anillo accent-contrast lo separa.
-      if (rule.selector.includes(".trip-public-preview")) expect(rule.body).toContain("box-shadow: 0 0 0 3px var(--ui-color-accent-contrast)");
+      if (rule.selector.includes(".trips-item--ongoing")) expect(rule.body).toContain("box-shadow: 0 0 0 3px var(--ui-color-accent-contrast)");
     }
   });
   it("la insignia de rol no depende de contenido generado: el texto acompaña siempre", () => {

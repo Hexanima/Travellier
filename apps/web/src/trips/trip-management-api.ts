@@ -17,21 +17,10 @@ export type TripListItem = Omit<TripSummary, "primaryDestination"> & {
 };
 
 export type CreateTripInput = { name: string; primaryDestination: string; description?: string };
-export type TripVisibility = "private" | "public";
 export type TripExpenseMode = "register" | "balance";
-export type TripConfigurationUpdate = {
-  visibility?: TripVisibility;
-  expenseMode?: TripExpenseMode;
-};
-export type MemberTripDetail = TripSummary & {
-  kind: "member";
-  visibility: TripVisibility;
-  inviteCode: string;
-  expenseMode: TripExpenseMode;
-};
-export type PublicTripDetail = TripSummary & { kind: "public"; visibility: "public" };
-export type TripDetail = MemberTripDetail | PublicTripDetail;
-export type PublicTripJoinResult = { tripId: string; joined: boolean };
+export type TripConfigurationUpdate = { expenseMode: TripExpenseMode };
+/** Only a member reads a Trip: for anybody else it does not exist. */
+export type TripDetail = TripSummary & { inviteCode: string; expenseMode: TripExpenseMode };
 export type TripFailure = { kind: ApiErrorKind | "itinerary-conflict" | "deletion-conflict" | "last-destination" | "participation-conflict" | "already-saved";
   /** Only with `already-saved`: the saved post of this person in this Trip, when the server sent a valid one. */
   postId?: string;
@@ -39,12 +28,10 @@ export type TripFailure = { kind: ApiErrorKind | "itinerary-conflict" | "deletio
 export type TripResult<T> = { ok: true; value: T } | { ok: false; error: TripFailure };
 export type TripManagementApi = {
   list: () => Promise<TripResult<TripListItem[]>>;
-  listPublic: () => Promise<TripResult<PublicTripDetail[]>>;
-  joinPublic: (tripId: string) => Promise<TripResult<PublicTripJoinResult>>;
   create: (input: CreateTripInput) => Promise<TripResult<TripSummary>>;
   get: (tripId: string) => Promise<TripResult<TripDetail>>;
   deleteTrip: (tripId: string) => Promise<TripResult<void>>;
-  updateConfiguration: (tripId: string, input: TripConfigurationUpdate) => Promise<TripResult<MemberTripDetail>>;
+  updateConfiguration: (tripId: string, input: TripConfigurationUpdate) => Promise<TripResult<TripDetail>>;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -69,34 +56,10 @@ const toListItem = (value: Omit<TripListItem, "startAt" | "endAt"> & Record<stri
   ...value, startAt: toInstant(value.startAt), endAt: toInstant(value.endAt),
 });
 
-const isMemberTrip = (value: unknown): value is Omit<MemberTripDetail, "kind"> =>
+const isTripDetail = (value: unknown): value is TripDetail =>
   isTripSummary(value) && isRecord(value) &&
-  (value.visibility === "private" || value.visibility === "public") &&
   typeof value.inviteCode === "string" && value.inviteCode.trim() !== "" &&
   (value.expenseMode === "register" || value.expenseMode === "balance");
-
-const isPublicTrip = (value: unknown): value is Omit<PublicTripDetail, "kind"> =>
-  isTripSummary(value) && isRecord(value) && value.visibility === "public" &&
-  !("inviteCode" in value) && !("expenseMode" in value) &&
-  !("createdBy" in value) && !("createdAt" in value);
-
-const toPublicTrip = (value: Omit<PublicTripDetail, "kind">): PublicTripDetail => ({
-  id: value.id,
-  name: value.name,
-  description: value.description,
-  visibility: "public",
-  primaryDestination: { name: value.primaryDestination.name },
-  kind: "public",
-});
-
-const isPublicJoinResult = (value: unknown): value is PublicTripJoinResult =>
-  isRecord(value) && typeof value.tripId === "string" && typeof value.joined === "boolean";
-
-const parseTripDetail = (value: unknown): TripDetail | undefined => {
-  if (isMemberTrip(value)) return { ...value, kind: "member" };
-  if (isPublicTrip(value)) return toPublicTrip(value);
-  return undefined;
-};
 
 const toFailure = (error: ApiClientError): TripFailure =>
   error.kind === "validation" && error.fields !== undefined
@@ -115,20 +78,6 @@ export const createTripManagementApi = (client: Pick<HttpClient, "get" | "post" 
       ? { ok: true, value: result.value.trips.map(toListItem) }
       : { ok: false, error: { kind: "server" } };
   },
-  listPublic: async () => {
-    const result = await client.get<unknown>("/trips/public");
-    if (!result.ok) return { ok: false, error: toFailure(result.error) };
-    return isRecord(result.value) && Array.isArray(result.value.trips) && result.value.trips.every(isPublicTrip)
-      ? { ok: true, value: result.value.trips.map(toPublicTrip) }
-      : { ok: false, error: { kind: "server" } };
-  },
-  joinPublic: async (tripId) => {
-    const result = await client.post<unknown>(`/trips/${encodeURIComponent(tripId)}/join`);
-    if (!result.ok) return { ok: false, error: toFailure(result.error) };
-    return isPublicJoinResult(result.value) && result.value.tripId === tripId
-      ? { ok: true, value: result.value }
-      : { ok: false, error: { kind: "server" } };
-  },
   create: async (input) => {
     const result = await client.post<unknown>("/trips", input);
     if (!result.ok) return { ok: false, error: toFailure(result.error) };
@@ -139,21 +88,11 @@ export const createTripManagementApi = (client: Pick<HttpClient, "get" | "post" 
   get: async (tripId) => {
     const result = await client.get<unknown>(`/trips/${encodeURIComponent(tripId)}`);
     if (!result.ok) return { ok: false, error: toFailure(result.error) };
-    const trip = isRecord(result.value) ? parseTripDetail(result.value.trip) : undefined;
-    return trip === undefined
-      ? { ok: false, error: { kind: "server" } }
-      : { ok: true, value: trip };
+    return isRecord(result.value) && isTripDetail(result.value.trip) ? { ok: true, value: result.value.trip } : { ok: false, error: { kind: "server" } };
   },
   updateConfiguration: async (tripId, input) => {
-    const payload = {
-      ...(input.visibility === undefined ? {} : { visibility: input.visibility }),
-      ...(input.expenseMode === undefined ? {} : { expenseMode: input.expenseMode }),
-    };
-    const result = await client.patch<unknown>(`/trips/${encodeURIComponent(tripId)}/config`, payload);
+    const result = await client.patch<unknown>(`/trips/${encodeURIComponent(tripId)}/config`, { expenseMode: input.expenseMode });
     if (!result.ok) return { ok: false, error: toFailure(result.error) };
-    const trip = isRecord(result.value) ? parseTripDetail(result.value.trip) : undefined;
-    return trip?.kind === "member"
-      ? { ok: true, value: trip }
-      : { ok: false, error: { kind: "server" } };
+    return isRecord(result.value) && isTripDetail(result.value.trip) ? { ok: true, value: result.value.trip } : { ok: false, error: { kind: "server" } };
   },
 });

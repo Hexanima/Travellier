@@ -62,7 +62,7 @@ describe("TripShell", () => {
   });
   it("selects the tab by route and shows Posts/Fotos only inside the diary", async () => {
     const c = await mount([`${base}/memories`]);
-    expect(selected(c)).toEqual(["Diario", "Posts"]);
+    expect(selected(c)).toEqual(["Diario", "Recuerdos"]);
     expect(screen(c)).toBe("diario:true");
     await press(tab(c, "Fotos"));
     expect(where.pathname).toBe(`${base}/memories/photos`);

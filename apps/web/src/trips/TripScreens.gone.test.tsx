@@ -17,7 +17,7 @@ async function render(entryState?: unknown) {
   const root = createRoot(container); roots.push(root);
   const list = vi.fn().mockResolvedValue({ ok: true, value: [] });
   await act(async () => root.render(<MemoryRouter initialEntries={[{ pathname: "/trips", state: entryState }]}><Spy />
-    <Routes><Route path="/trips" element={<TripsListScreen trips={{ list }} onLocalLogout={async () => undefined} />} /></Routes></MemoryRouter>));
+    <Routes><Route path="/trips" element={<TripsListScreen trips={{ list }} />} /></Routes></MemoryRouter>));
   return container;
 }
 

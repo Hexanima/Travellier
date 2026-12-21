@@ -21,11 +21,13 @@ describe("Trip post use cases", () => {
   let role: TripRole | undefined, votingEnabled: boolean, tripExists: boolean;
   let expenseRecords: PostExpense[], members: ObjectId[];
   let photoRecords: PostPhoto[], listDaysCalls: number, days: ItineraryDay[], records: Post[], activities: Activity[], participations: ActivityParticipation[];
+  let likeCounts: Record<string, number>, commentCounts: Record<string, number>, countedLikeIds: ObjectId[][], countedCommentIds: ObjectId[][];
   let targets: Record<string, { id: ObjectId; tripId: ObjectId } | undefined>;
   let scope: TripPostScope, posts: TripPostPort, sequence: number, notifications: TripNotificationDraft[];
   let jobs: { keys: string[]; createdAt: Date }[], engagement: ObjectId[], writeLog: string[];
   beforeEach(() => {
     notifications = []; jobs = []; engagement = []; writeLog = [];
+    likeCounts = {}; commentCounts = {}; countedLikeIds = []; countedCommentIds = [];
     role = "participant"; votingEnabled = false; tripExists = true; photoRecords = []; expenseRecords = []; members = [actor, id(41), id(42)]; listDaysCalls = 0; days = [day]; records = []; activities = []; participations = []; sequence = 20;
     targets = Object.fromEntries(Object.entries(links).map(([field, id]) => [field, { id, tripId }]));
     scope = {
@@ -47,6 +49,15 @@ describe("Trip post use cases", () => {
       findPhoto: async (id) => domain.ok(photoRecords.find((p) => p.id === id)),
       findPhotosByKeys: async (keys) => domain.ok(photoRecords.filter((p) => keys.includes(p.s3Key))),
       insertPhotos: async (photos) => { photoRecords.push(...photos); return domain.ok(undefined); },
+      countPostLikesByPosts: async (postIds) => {
+        countedLikeIds.push([...postIds]);
+        // Mirrors the aggregation: a post without likes is simply absent from the answer.
+        return domain.ok(postIds.filter((p) => likeCounts[p] !== undefined).map((p) => ({ postId: p, count: likeCounts[p]! })));
+      },
+      countCommentsByPosts: async (postIds) => {
+        countedCommentIds.push([...postIds]);
+        return domain.ok(postIds.filter((p) => commentCounts[p] !== undefined).map((p) => ({ postId: p, count: commentCounts[p]! })));
+      },
       listMemberUserIds: async (userIds) => domain.ok(userIds.filter((userId) => members.includes(userId))),
       findExpense: async (id) => domain.ok(expenseRecords.find((e) => e.postId === id)),
       insertExpense: async (expense) => { expenseRecords.push(expense); return domain.ok(undefined); },
@@ -263,7 +274,7 @@ describe("Trip post use cases", () => {
       expect(domain.getTripPostChain).toBeDefined();
       const result = await domain.getTripPostChain.execute(dependencies(), { ...context, postId: a });
       expect(result).toEqual(domain.ok({ post: records[1],
-        parent: { id: root, authorId: actor, createdAt, description: "Recuerdo" },
+        parent: { id: root, authorId: actor, createdAt, description: "Recuerdo", thumbnail: null },
         children: [{ id: d, authorId: actor, createdAt: new Date("2026-10-04T12:00:09Z"), description: "rama" },
           { id: b, authorId: actor, createdAt: new Date("2026-10-04T12:00:02Z"), description: "Recuerdo" }],
         rootActivityId: links.activityId }));
@@ -273,6 +284,34 @@ describe("Trip post use cases", () => {
       records = [seedPost()];
       expect(await domain.getTripPostChain.execute(dependencies(), { ...context, postId }))
         .toEqual(domain.ok({ post: seedPost(), parent: null, children: [], rootActivityId: null }));
+    });
+
+    it("adds the first photo of the parent as a signed thumbnail, and null when it cannot be signed", async () => {
+      records = chain();
+      const first: PostPhoto = { id: id(310), postId: root, tripId, uploaderId: actor, s3Key: "trips/photos/root-1.jpg", order: 1, uploadedAt: createdAt };
+      photoRecords = [{ ...first, id: id(311), order: 2, s3Key: "trips/photos/root-2.jpg" }, first];
+      const downloads: string[] = [];
+      const storage: domain.ObjectStoragePort = {
+        createUploadTarget: async () => domain.err(new domain.UnknownError("unused")),
+        headObject: async () => domain.err(new domain.UnknownError("unused")),
+        createDownloadTarget: async (input) => { downloads.push(input.objectKey); return domain.ok({ downloadUrl: `https://s3.test/get/${input.objectKey}` }); },
+      };
+      const expiresAt = new Date(createdAt.getTime() + domain.PHOTO_DOWNLOAD_EXPIRES_SECONDS * 1000);
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage }, { ...context, postId: a })).toMatchObject({ ok: true,
+        value: { parent: { id: root, description: "Recuerdo", thumbnail: { id: id(310), order: 1, url: "https://s3.test/get/trips/photos/root-1.jpg", expiresAt } } } });
+      // Solo la primera foto del padre: una por detalle, nunca la galeria entera.
+      expect(downloads).toEqual(["trips/photos/root-1.jpg"]);
+      const failing = { ...storage, createDownloadTarget: async () => domain.err(new domain.UnknownError("storage is down")) };
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage: failing }, { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      // Sin storage el detalle responde igual, sin miniatura.
+      expect(await domain.getTripPostChain.execute(dependencies(), { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      // El padre sin fotos tampoco firma nada.
+      photoRecords = [];
+      expect(await domain.getTripPostChain.execute({ ...dependencies(), storage }, { ...context, postId: a }))
+        .toMatchObject({ ok: true, value: { parent: { id: root, thumbnail: null } } });
+      expect(downloads).toEqual(["trips/photos/root-1.jpg"]);
     });
 
     it("resolves the root through a branch and tolerates a corrupt cycle with a null root", async () => {
@@ -367,13 +406,103 @@ describe("Trip post use cases", () => {
     expect(result.ok && result.value.map((p) => p.id)).toEqual([id(11), id(12), id(10), id(13)]);
   });
 
+  describe("cards of the diary listing (T155)", () => {
+    const photo = (n: number, postRef: ObjectId, order: number): PostPhoto =>
+      ({ id: id(300 + n), postId: postRef, tripId, uploaderId: actor, s3Key: `trips/${tripId}/photos/${actor}/${n}.jpg`, order, uploadedAt: createdAt });
+    let downloads: { objectKey: string; expiresInSeconds: number }[], storage: domain.ObjectStoragePort;
+    beforeEach(() => {
+      downloads = [];
+      storage = {
+        createUploadTarget: async () => domain.err(new domain.UnknownError("unused")),
+        headObject: async () => domain.err(new domain.UnknownError("unused")),
+        createDownloadTarget: async (input) => { downloads.push(input); return domain.ok({ downloadUrl: `https://s3.test/get/${input.objectKey}` }); },
+      };
+    });
+    const listed = async (withStorage = true) => {
+      const result = await domain.listTripPosts.execute(withStorage ? { ...dependencies(), storage } : dependencies(), context);
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+      if (!result.ok) throw result.error;
+      return result.value;
+    };
+    const expiresAt = new Date(createdAt.getTime() + domain.PHOTO_DOWNLOAD_EXPIRES_SECONDS * 1000);
+
+    it("counts likes and comments from the scope, with 0 for a post that has none", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(11), createdAt: new Date("2026-10-05T00:00:00Z") })];
+      likeCounts[id(11)] = 3; commentCounts[id(11)] = 2; commentCounts[id(10)] = 7;
+      expect((await listed()).map((p) => [p.id, p.likeCount, p.commentCount]))
+        .toEqual([[id(11), 3, 2], [id(10), 0, 7]]);
+      // One aggregation per listing, over every post of the Trip.
+      expect(countedLikeIds).toEqual([[id(11), id(10)]]);
+      expect(countedCommentIds).toEqual([[id(11), id(10)]]);
+    });
+
+    it("counts the whole chain under each post, including branches", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(11), parentPostId: id(10) }),
+        seedPost({ id: id(12), parentPostId: id(11) }), seedPost({ id: id(13), parentPostId: id(11) })];
+      expect(Object.fromEntries((await listed()).map((p) => [p.id, p.descendantCount])))
+        .toEqual({ [id(10)]: 3, [id(11)]: 2, [id(12)]: 0, [id(13)]: 0 });
+    });
+
+    it("names the activity at the root of the chain, and nothing when there is none or it no longer exists", async () => {
+      const activity: Activity = { id: id(5), tripId, dayId, title: "Cena", description: null, mapsUrl: null, scheduledAt: day.startsAt!,
+        durationMinutes: null, createdBy: actor, createdAt };
+      activities = [activity];
+      records = [seedPost({ id: id(10), activityId: id(5) }), seedPost({ id: id(11), parentPostId: id(10) }),
+        seedPost({ id: id(12) }), seedPost({ id: id(13), activityId: id(60) })];
+      expect(Object.fromEntries((await listed()).map((p) => [p.id, p.rootActivity])))
+        .toEqual({ [id(10)]: { id: id(5), title: "Cena" }, [id(11)]: { id: id(5), title: "Cena" }, [id(12)]: null, [id(13)]: null });
+    });
+
+    it("signs only the first photo of each post as its cover and counts every photo", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(11), createdAt: new Date("2026-10-05T00:00:00Z") })];
+      photoRecords = [photo(2, id(10), 2), photo(1, id(10), 1), photo(3, id(11), 1)];
+      const cards = await listed();
+      expect(cards.map((p) => [p.id, p.photoCount])).toEqual([[id(11), 1], [id(10), 2]]);
+      expect(cards.map((p) => p.cover)).toEqual([
+        { id: id(303), order: 1, url: `https://s3.test/get/${photo(3, id(11), 1).s3Key}`, expiresAt },
+        { id: id(301), order: 1, url: `https://s3.test/get/${photo(1, id(10), 1).s3Key}`, expiresAt }]);
+      expect(downloads.map(({ objectKey }) => objectKey)).toEqual([photo(3, id(11), 1).s3Key, photo(1, id(10), 1).s3Key]);
+    });
+
+    it("leaves the cover empty without photos, and without storage keeps the counts and never fails", async () => {
+      records = [seedPost({ id: id(10) })];
+      expect((await listed()).map((p) => [p.cover, p.photoCount])).toEqual([[null, 0]]);
+      photoRecords = [photo(1, id(10), 1)];
+      likeCounts[id(10)] = 4;
+      expect((await listed(false)).map((p) => [p.cover, p.photoCount, p.likeCount])).toEqual([[null, 1, 4]]);
+      expect(downloads).toEqual([]);
+    });
+
+    it("degrades a cover whose signature fails to null and serves the rest of the listing", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(11), createdAt: new Date("2026-10-05T00:00:00Z") })];
+      photoRecords = [photo(1, id(10), 1), photo(3, id(11), 1)];
+      likeCounts[id(10)] = 4; commentCounts[id(11)] = 2;
+      storage.createDownloadTarget = async (input) => { downloads.push(input); return input.objectKey === photo(3, id(11), 1).s3Key
+        ? domain.err(new domain.UnknownError("storage is down")) : domain.ok({ downloadUrl: `https://s3.test/get/${input.objectKey}` }); };
+      const cards = await listed();
+      expect(cards.map((p) => [p.id, p.cover?.url ?? null, p.photoCount, p.likeCount, p.commentCount])).toEqual([
+        [id(11), null, 1, 0, 2], [id(10), `https://s3.test/get/${photo(1, id(10), 1).s3Key}`, 1, 4, 0]]);
+      expect(downloads.map(({ objectKey }) => objectKey)).toEqual([photo(3, id(11), 1).s3Key, photo(1, id(10), 1).s3Key]);
+    });
+
+    it("ignores photos and chains of another Trip", async () => {
+      records = [seedPost({ id: id(10) }), seedPost({ id: id(14), tripId: id(99), parentPostId: id(10) })];
+      photoRecords = [{ ...photo(1, id(10), 1), tripId: id(99) }];
+      const cards = await listed();
+      expect(cards.map((p) => [p.id, p.descendantCount, p.photoCount, p.cover])).toEqual([[id(10), 0, 0, null]]);
+    });
+  });
+
   it("hides foreign and missing posts, and scopes and orders the list", async () => {
     records = [seedPost({ tripId: id(99) })];
     expect(domain.getTripPost).toBeDefined();
     expect(await domain.getTripPost.execute(dependencies(), { ...context, postId })).toMatchObject({ ok: false, error: { tag: "PostNotFoundError" } });
     expect(await update({ description: "No" })).toMatchObject({ ok: false, error: { tag: "PostNotFoundError" } });
     records.push(seedPost({ id: id(11) }), seedPost({ id: id(10) }), seedPost({ id: id(12), createdAt: new Date(0) }));
-    expect(await domain.listTripPosts.execute(dependencies(), context)).toEqual(domain.ok([records[1], records[2], records[3]]));
+    // The listing answers cards: the post with its counters, its root activity and its cover (empty here).
+    const empty = { likeCount: 0, commentCount: 0, descendantCount: 0, photoCount: 0, rootActivity: null, cover: null };
+    expect(await domain.listTripPosts.execute(dependencies(), context))
+      .toEqual(domain.ok([{ ...records[1], ...empty }, { ...records[2], ...empty }, { ...records[3], ...empty }]));
     expect(await domain.getTripPost.execute(dependencies(), { ...context, postId: id(98) })).toMatchObject({ ok: false, error: { tag: "PostNotFoundError" } });
   });
 

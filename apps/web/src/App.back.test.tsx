@@ -272,7 +272,7 @@ describe("App back button integration", () => {
 
   it("al cerrar sesión el primer Atrás hace algo visible en vez de quedar muerto", async () => {
     const button = backButton();
-    const container = await render("/trips", props({ backButton: button.port }));
+    const container = await render("/profile", props({ backButton: button.port }));
     const logout = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Cerrar sesión");
     expect(logout).toBeTruthy();
     await act(async () => logout!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));

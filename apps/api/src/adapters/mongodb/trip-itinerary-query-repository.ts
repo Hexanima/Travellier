@@ -4,6 +4,7 @@ import {
   type ItineraryActivity, type ItineraryDay, type ItineraryExpense, type ItineraryPost, type ObjectId,
   type Transport, type TripDestination, type TripItineraryQueryPort, type TripItinerarySnapshot,
 } from "app-domain";
+import { readTripLodgings } from "./trip-lodging-repository.js";
 
 type Stored<T extends { id: ObjectId }> = T extends { id: ObjectId } ? {
   [K in keyof Omit<T, "id">]: T[K] extends ObjectId ? MongoObjectId : T[K] extends ObjectId | null ? MongoObjectId | null : T[K];
@@ -39,7 +40,9 @@ export const createMongoTripItineraryQueryRepository = (database: Db): TripItine
         const expenses = posts.length === 0 ? [] : await database.collection<Stored<ItineraryExpense>>("postExpenses")
           .find({ ...query, postId: { $in: posts.map((post) => post._id) } }, options).toArray();
 
+        const lodgings = await readTripLodgings(database, query.tripId, session);
         return {
+          lodgings,
           trip: { id: id(trip._id), expenseMode: trip.expenseMode },
           destinations: destinations.map((value) => ({ id: id(value._id), tripId: id(value.tripId), name: value.name, order: value.order, createdAt: value.createdAt })),
           days: days.map((value) => ({ id: id(value._id), tripId: id(value.tripId), destinationId: id(value.destinationId), date: value.date,

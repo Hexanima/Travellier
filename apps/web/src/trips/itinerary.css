@@ -3,12 +3,13 @@
   --itinerary-transit-text: var(--ui-color-brand);
   --itinerary-activity-surface: var(--ui-color-surface);
 }
-.itinerary-header { display: grid; justify-items: start; gap: 12px; margin-bottom: 32px; }
+.itinerary-header { display: grid; justify-items: start; gap: 12px; margin-bottom: 24px; }
+.itinerary-header h2 { margin: 0; font-size: 1.125rem; line-height: 1.625rem; }
 .itinerary-header h1 { margin: 0; font-size: 1.5rem; line-height: 2rem; }
 .itinerary-header > p { margin: 0; color: var(--ui-color-muted); line-height: 1.5; }
 .itinerary-header > a { min-height: 44px; display: inline-flex; align-items: center; }
 /* Accesos de la pantalla: un grupo de botones secundarios al ancho disponible, con el ritmo de 12px de Layout. */
-.itinerary-header-actions { display: grid; gap: 12px; width: 100%; }
+.itinerary-header-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 12px; width: 100%; }
 .itinerary-header-actions .ui-button { width: 100%; }
 .itinerary-days { display: grid; gap: 40px; }
 .itinerary-day h2 { margin: 0 0 16px; font-size: 1.125rem; line-height: 1.625rem; text-wrap: balance; }
@@ -16,7 +17,7 @@
 .itinerary-band { padding: 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-card); background: var(--itinerary-activity-surface); }
 .itinerary-band--transit_out, .itinerary-band--transit_return { background: var(--itinerary-transit-surface); }
 .itinerary-band-header { display: flex; align-items: start; justify-content: space-between; gap: 12px 20px; margin-bottom: 16px; }
-.itinerary-band-header h3 { margin: 0 0 4px; color: var(--ui-color-accent); font-size: 1rem; }
+.itinerary-band-header :is(h3, h4) { margin: 0 0 4px; color: var(--ui-color-accent); font-size: 1rem; }
 .itinerary-band--transit_out h3, .itinerary-band--transit_return h3 { color: var(--itinerary-transit-text); }
 .itinerary-band-header p { margin: 0; line-height: 1.45; }
 .itinerary-range, .itinerary-item-time, .itinerary-expense-total strong { font-variant-numeric: tabular-nums; }
@@ -25,7 +26,7 @@
 .itinerary-items > .itinerary-item { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 12px; padding: 16px 0; border: 0; border-top: 1px solid var(--ui-color-border); border-radius: 0; background: transparent; }
 .itinerary-item-time { padding-top: 2px; font-size: .75rem; line-height: 1.125rem; font-weight: 600; color: var(--ui-color-muted); }
 .itinerary-item-content { min-width: 0; overflow-wrap: anywhere; }
-.itinerary-item-content h4 { margin: 0 0 6px; font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
+.itinerary-item-content :is(h4, h5) { margin: 0 0 6px; font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
 .itinerary-item-content p { margin: 6px 0 0; line-height: 1.5; }
 .itinerary-secondary, .itinerary-band-empty { font-size: .875rem; line-height: 1.25rem; color: var(--ui-color-muted); }
 .itinerary-band-empty { margin: 0; line-height: 1.5; }
@@ -34,20 +35,15 @@
 .itinerary-post-description { white-space: pre-wrap; }
 .itinerary-item-content .itinerary-post-expense { display: grid; gap: 4px; margin-top: 12px; }
 .itinerary-post-expense span { font-size: .875rem; }
-.itinerary-expenses { display: flex; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-bottom: 1px solid var(--ui-color-border); }
+.itinerary-expenses { display: grid; gap: 4px; padding: 16px 0 0; }
+.itinerary-days ~ :is(.ics-export, .calendar-sync) { margin-top: 24px; }
 .itinerary-expenses p { margin: 0; line-height: 1.45; }
 .itinerary-expenses span { display: block; color: var(--ui-color-muted); font-size: .875rem; margin-top: 4px; }
-.itinerary-expense-total { text-align: right; }
 .itinerary-expense-total strong { font-size: 1.25rem; }
-.itinerary-expenses { flex-wrap: wrap; }
 .itinerary-expenses .itinerary-expense-total span { display: inline; margin-top: 0; }
-.itinerary-trip-expenses, .itinerary-outside-expenses { display: grid; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--ui-color-border); }
-.itinerary-trip-expenses p, .itinerary-outside-expenses p { margin: 0; line-height: 1.45; }
-.itinerary-trip-expenses .itinerary-expense-total, .itinerary-outside-expenses > .itinerary-expense-total { text-align: left; }
-.itinerary-outside-expenses:focus { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .itinerary-shell ::selection { color: var(--ui-color-accent-contrast); background: var(--ui-color-brand); }
-.activity-create { margin-bottom: var(--ui-space-4); }
-.activity-title.ui-button, .transport-title.ui-button { min-height: 44px; justify-content: flex-start; border: 0; background: transparent; color: var(--ui-color-text); font-size: inherit; line-height: inherit; font-weight: inherit; padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: .2em; }
+.activity-create.ui-button { width: 100%; margin-top: 12px; }
+.activity-title.ui-button, .transport-title.ui-button { min-height: 44px; justify-content: flex-start; border: 0; background: transparent; color: var(--ui-color-text); font-size: inherit; line-height: inherit; font-weight: inherit; padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .activity-title.ui-button:hover:not(:disabled), .transport-title.ui-button:hover:not(:disabled) { color: var(--ui-color-brand); }
 .transport-steps, .transport-days { margin: 0; padding-inline-start: var(--ui-space-4); display: grid; gap: var(--ui-space-2); line-height: 1.5; }
 .transport-steps li::marker, .transport-days li::marker { color: var(--ui-color-text); }
@@ -57,7 +53,7 @@
 .transport-facts dd { margin: 0; }
 .transport-dialog h3:focus { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .activity-form, .activity-detail { display: grid; gap: var(--ui-space-4); }
-.activity-detail h3, .activity-detail p, .activity-context { margin: 0; line-height: 1.5; }
+.activity-detail h2, .activity-detail h3, .activity-detail p, .activity-context { margin: 0; line-height: 1.5; }
 .activity-detail h4 { margin: 0 0 var(--ui-space-2); font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
 .activity-context { color: var(--ui-color-muted); font-size: .875rem; }
 .activity-duration { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--ui-space-2); }
@@ -107,6 +103,7 @@
 @media (max-width: 540px) {
   .itinerary-band-header { flex-wrap: wrap; }
 }
+@media (min-width: 361px) { .activity-date-time:has(.ui-date-control) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 @media (max-width: 360px) { .activity-date-time { grid-template-columns: minmax(0, 1fr); } }
 .post-composer .itinerary-secondary { margin: 0; }
 .memories-list > .itinerary-nested-post { display: grid; gap: 6px; }
@@ -141,7 +138,7 @@
 .comment-text { white-space: pre-wrap; }
 .comment-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); }
 .comment-actions .ui-button, .like-button { min-height: 44px; min-width: 44px; }
-.like-button[aria-pressed="true"] { background: var(--ui-color-accent); color: var(--ui-color-accent-contrast); opacity: 1; }
+.like-button[aria-pressed="true"] { background: var(--ui-color-soft); color: var(--ui-color-brand); opacity: 1; }
 .like-control, .post-like, .like-error { display: grid; gap: var(--ui-space-2); justify-items: start; }
 .post-photos-section { display: grid; gap: 8px; }
 .post-photos-section h2, .post-photos-section p { margin: 0; }
@@ -184,13 +181,34 @@
 .activity-memories__tab:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .activity-memories__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .activity-memories__list li { display: grid; gap: 4px; min-width: 0; }
-.activity-memories__list a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; overflow-wrap: anywhere; }
+.activity-memories__list a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; overflow-wrap: anywhere; color: var(--ui-color-text); text-decoration: none; }
+.activity-memories__list a:hover { color: var(--ui-color-brand); }
+.activity-memories__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; }
+.activity-memories__list li + li { padding-top: 12px; border-top: 1px solid var(--ui-color-border); }
+.post-link-picker .post-link-options { margin-bottom: 16px; }
 .activity-memories__list img { display: block; flex: none; width: 64px; height: 64px; object-fit: cover; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); }
 .activity-memories__failed { display: grid; flex: none; place-items: center; width: 64px; height: 64px; padding: 4px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); color: var(--ui-color-muted); font-size: .75rem; line-height: 1rem; text-align: center; overflow-wrap: anywhere; }
-.memory-parent { display: grid; align-content: center; gap: 4px; min-height: 80px; min-width: 0; padding: 12px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); color: var(--ui-color-brand); }
-.memory-parent__excerpt { display: block; min-width: 0; min-height: 44px; box-sizing: border-box; padding-block: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-brand); font-weight: 600; text-decoration: none; }
+/* Carrusel de fotos del detalle del recuerdo: una foto por vista, con snapping horizontal contenido. */
+.memory-photos { min-width: 0; margin-bottom: var(--ui-space-4); }
+.memory-photos__track { display: flex; gap: 12px; min-width: 0; max-width: 100%; margin: 0; padding: 0; list-style: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.memory-photos__track:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.memory-photos__item { flex: 0 0 100%; min-width: 0; list-style: none; scroll-snap-align: start; scroll-snap-stop: always; }
+.memory-photos__item img { display: block; width: 100%; height: 240px; object-fit: cover; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); }
+.memory-photos__failed { display: grid; justify-items: center; align-content: center; gap: 8px; box-sizing: border-box; width: 100%; height: 240px; padding: 8px; border-radius: var(--ui-radius-control); background: var(--ui-color-soft); color: var(--ui-color-muted); font-size: .875rem; line-height: 1.25rem; text-align: center; }
+.memory-photos__failed p { margin: 0; }
+.memory-photos__failed button { min-height: 44px; min-width: 44px; padding: 0 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-control); background: var(--ui-color-surface); color: var(--ui-color-brand); font-weight: 600; cursor: pointer; }
+.memory-photos__failed button:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.memory-parent { display: grid; gap: 4px; min-width: 0; color: var(--ui-color-brand); }
+.memory-parent__excerpt { display: block; min-width: 0; min-height: 44px; color: var(--ui-color-brand); font-weight: 600; text-decoration: none; }
 .memory-parent__excerpt:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 .memory-parent .itinerary-secondary { margin: 0; color: var(--ui-color-muted); }
+/* Minitarjeta del recuerdo del que viene una continuacion (T155): autor, texto en dos lineas y miniatura. En el diario no es tocable
+   (toda la tarjeta lleva al detalle); en el detalle va dentro del enlace al recuerdo anterior. */
+.memory-parent-card { display: flex; align-items: center; gap: 12px; min-width: 0; box-sizing: border-box; padding: 8px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-control); background: var(--ui-color-soft); }
+.memory-parent-card__body { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.memory-parent-card__author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+.memory-parent-card__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; margin: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--ui-color-text); font-size: .875rem; line-height: 1.25rem; font-weight: 400; }
+.memory-parent-card__thumb { display: block; flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: var(--ui-radius-control); background: var(--ui-color-surface); }
 .post-composer #post-link-summary { display: block; width: 100%; text-align: left; }
 .memories-list .itinerary-post-description { min-width: 0; }
 .memories-list .itinerary-post-description a { min-width: 0; max-width: 100%; }
@@ -203,10 +221,11 @@
 .calendar-sync [role="group"] { display: grid; justify-items: start; gap: 8px; }
 /* Structure of the Trip tabs (T98); colors, sizes and final composition belong to the visual tasks (T105+). */
 /* El nombre del viaje ocupa su propia línea (una sola columna) y las acciones su fila, alineadas al final: compartir fila partía el nombre en cinco líneas a 375px (T153). */
-.trip-shell-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
-.trip-shell-header h1 { margin: 0; min-width: 0; font-size: 1.125rem; line-height: 1.625rem; font-weight: 700; }
+.trip-shell-header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; }
+.trip-shell-header h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 1.5rem; line-height: 2rem; font-weight: 700; }
 /* Fila de acciones de la cabecera: se envuelve antes de empujar el ancho, nunca recorta el nombre. */
-.trip-shell-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.trip-shell-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.trip-shell-actions .trips-back { margin: 0 auto 0 0; min-width: 0; }
 /* «Actualizar» acompaña el nombre del viaje: acción sin relleno (DESIGN.md «acciones sin relleno»), nunca un primario que compita con las pestañas. */
 .trip-shell-refresh.ui-button { flex: none; min-height: 44px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--ui-color-brand); }
 .trip-shell-refresh.ui-button:where(:hover:not(:disabled)) { border-color: transparent; background: var(--ui-color-soft); }
@@ -216,7 +235,7 @@
 .trip-shell-settings:hover { background: var(--ui-color-soft); }
 .trip-shell-settings:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
 @media (max-width: 359px) {
-  .trip-shell-header h1 { font-size: 1rem; }
+  .trip-shell-header h1 { font-size: 1.25rem; line-height: 1.75rem; }
   .itinerary-band { padding: 12px; }
   .itinerary-items > .itinerary-item { grid-template-columns: 38px minmax(0, 1fr); gap: 10px; }
   .itinerary-item-content h4 { font-size: 1rem; line-height: 1.5rem; }
@@ -247,7 +266,7 @@
 .trip-shell .ui-tabpanel .ui-tablist .ui-tab[aria-selected="true"] { background: var(--ui-color-soft); color: var(--ui-color-brand); border-color: var(--ui-color-soft); }
 .trip-shell .ui-tabpanel .ui-tablist .ui-tab[aria-selected="false"]:hover { background: var(--ui-color-soft); color: var(--ui-color-brand); }
 /* grid-template-columns: minmax(0, 1fr): la pista automática crecía con el ancho mínimo de su ítem (.pull-to-refresh) y estiraba toda la página en horizontal (T154). */
-.ui-tabpanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.ui-tabpanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding-top: 16px; }
 /* min-width: 0: el nav es un ítem de grid y sin esto el ancho mínimo de la tira ensancha la columna y la página entera scrollea en horizontal (T154). */
 .itinerary-days-nav { margin-top: 16px; margin-bottom: 8px; min-width: 0; }
 .itinerary-day-strip { display: flex; gap: 8px; overflow-x: auto; padding: 6px; margin: 0; list-style: none; }
@@ -279,3 +298,101 @@
   .memory-fab { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
   .activity-memories__list img, .activity-memories__failed { width: 56px; height: 56px; }
 }
+
+/* Tarjeta de recuerdo del diario (T155): superficie con 16px internos, radio de tarjeta, foto al borde horizontal y fila final de fecha y contadores. */
+.itinerary-posts.memories-list { gap: 12px; }
+.memories-list > .memory-card { position: relative; display: grid; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--ui-color-border); border-radius: var(--ui-radius-card); background: var(--ui-color-surface); overflow: hidden; }
+.memory-card__activity { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+.memory-card__cover { display: block; min-width: 0; margin-inline: -16px; }
+.memory-card__cover img { display: block; width: 100%; height: 240px; object-fit: cover; background: var(--ui-color-soft); }
+.memory-card__failed { display: grid; place-items: center; box-sizing: border-box; height: 240px; padding: 8px; margin-inline: -16px; background: var(--ui-color-soft); color: var(--ui-color-muted); font-size: .875rem; line-height: 1.25rem; text-align: center; }
+/* El difuminado solo se dibuja cuando el texto no entra en las dos lineas (MemoryExcerpt lo mide). */
+.memory-card__excerpt { position: relative; display: block; min-width: 0; }
+.memory-card__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; margin: 0; line-height: 1.5rem; overflow: hidden; overflow-wrap: anywhere; }
+/* Decorativo: insinúa que el texto sigue y deja pasar la pulsación al enlace de la tarjeta. */
+.memory-card__fade { position: absolute; inset-inline: 0; bottom: 0; height: 1.5rem; background: linear-gradient(to bottom, transparent, var(--ui-color-surface)); pointer-events: none; }
+/* La tarjeta entera lleva al detalle: el enlace es hijo directo de .memory-card (unico ancestro posicionado), nunca del extracto recortado,
+   para que `inset: 0` cubra la tarjeta y no las dos lineas del texto. «Editar» queda por encima de esa capa, fuera del enlace. */
+.memory-card > .memory-card__link { position: absolute; inset: 0; color: inherit; text-decoration: none; }
+.memory-card > .memory-card__link:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+/* El enlace no envuelve el texto: su nombre accesible viaja en esta etiqueta, oculta visualmente. */
+.memory-card__link-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.memory-card .trips-settings-link { position: relative; z-index: 1; justify-self: start; }
+.memory-card__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.memory-card__meta .itinerary-secondary { margin: 0; }
+.memory-card__counters { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.memory-card__counter { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+/* Quién publicó: avatar, nombre y fecha, igual en el diario, el detalle y los comentarios. */
+.author-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.author-line__text { display: grid; min-width: 0; }
+.author-line__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-color-text); font-size: 1rem; line-height: 1.5rem; font-weight: 700; }
+.author-line__text .itinerary-secondary { margin: 0; }
+.memory-card__counter .ui-icon { width: 18px; height: 18px; }
+
+/* Detalle del recuerdo. */
+.memory-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.memory-content > :is(p, ul) { margin: 0; }
+.memory-content .memory-photos { margin: 0; }
+.memory-facts { display: grid; gap: 8px; padding: 0; list-style: none; }
+.memory-facts li { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5rem; }
+.memory-facts { gap: 0; }
+.memory-facts .ui-icon { color: var(--ui-color-brand); }
+.memory-facts a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-color-brand); font-weight: 600; text-underline-offset: 3px; }
+.memory-child { display: grid; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.memory-child:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.memory-detail .itinerary-header { margin-bottom: 16px; }
+.memory-detail > section + section, .memory-detail > section + .memory-tabs { margin-top: 24px; }
+.memory-detail h2 { font-size: 1.125rem; line-height: 1.625rem; }
+/* Las acciones sin relleno alinean su texto con el contenido, no su caja. */
+.memory-content .post-like, .memory-actions > .ui-button--quiet { margin-inline-start: -12px; }
+.post-composer h2 { margin: 0; font-size: 1.125rem; line-height: 1.625rem; }
+.back-button.ui-button { justify-self: start; align-self: flex-start; padding: 0 12px 0 0; }
+.back-button.ui-button:where(:hover:not(:disabled)) { background: transparent; }
+.trips-back { gap: 4px; }
+
+/* Comentarios: una fila por persona, sus acciones en línea y sin recuadros dentro de recuadros. */
+.comment-item { border-width: 0 0 1px; border-radius: 0; padding: 0 0 12px; }
+.comment-item:last-child { border-bottom: 0; }
+.comment-author { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.comment-actions--item { align-items: center; gap: 0 4px; margin-inline-start: -12px; }
+.comments-refresh.ui-button { justify-self: center; }
+
+/* Pie de formulario: una acción principal y las demás debajo, al ancho disponible. */
+.form-actions { display: grid; gap: 12px; }
+.form-actions .ui-button { width: 100%; }
+
+/* Quién va a la actividad. */
+.activity-attendance { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .875rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+.activity-attendance > span:last-child { min-width: 0; }
+.activity-attendance__faces { display: inline-flex; flex: none; }
+.activity-attendance__faces .ui-avatar { box-shadow: 0 0 0 2px var(--ui-color-surface); }
+.activity-attendance__faces .ui-avatar + .ui-avatar { margin-inline-start: -4px; }
+.activity-detail .activity-participation { margin-top: 0; }
+.activity-manage { display: grid; gap: 4px; padding-top: 16px; border-top: 1px solid var(--ui-color-border); }
+.activity-manage .ui-button { width: 100%; }
+
+/* Recuerdo dentro de la agenda: quién, cuándo y dos líneas. El texto completo está en su detalle. */
+.itinerary-post { display: grid; gap: 4px; min-width: 0; }
+.itinerary-post > p { margin: 0; }
+.itinerary-post .itinerary-post-description a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 44px; overflow: hidden; color: var(--ui-color-text); text-decoration: none; }
+.itinerary-post .itinerary-post-description a:hover { color: var(--ui-color-brand); }
+.itinerary-post .itinerary-secondary strong { color: var(--ui-color-text); }
+.itinerary-destination-banner.ui-button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Una cabecera que solo tiene el título oculto no reserva lugar. */
+.itinerary-header:not(:has(> :not(.ui-visually-hidden))) { display: contents; }
+.trip-shell .ui-tabpanel .ui-tabpanel { padding-top: 12px; }
+.trip-shell-refresh.ui-button, .trip-shell-settings { justify-content: center; width: 44px; padding: 0; }
+.notice p.notice__trip { margin: 0 0 4px; color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; }
+
+/* Resumen de cada tramo en «Destinos y transportes». */
+.journey-summary { display: grid; gap: 12px; }
+.journey-summary > * { margin: 0; }
+.journey-direction .journey-summary h3 { margin: 0; }
+.journey-summary__facts { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.journey-summary__facts > .ui-icon { margin-top: 2px; color: var(--ui-color-brand); }
+.journey-summary__facts p { display: grid; gap: 4px; margin: 0; min-width: 0; line-height: 1.5rem; overflow-wrap: anywhere; }
+.journey-summary__facts p { display: block; }
+.journey-summary__facts .itinerary-secondary { display: block; margin-top: 4px; }
+.journey-summary__saved { color: var(--ui-color-success); font-size: .875rem; font-weight: 600; }
+.journey-summary > .ui-button { justify-self: start; min-height: 44px; }
+.journey-summary + :not([hidden]) { margin-top: 20px; }

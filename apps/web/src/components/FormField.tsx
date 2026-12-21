@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
-interface BaseFieldProps {
+export interface BaseFieldProps {
   disabled?: boolean;
   error?: string;
   helpText?: string;
@@ -19,7 +19,7 @@ interface FieldLayoutProps extends BaseFieldProps {
   }) => ReactNode;
 }
 
-function FieldLayout({ children, disabled = false, error, helpText, id, label, loading = false }: FieldLayoutProps) {
+export function FieldLayout({ children, disabled = false, error, helpText, id, label, loading = false }: FieldLayoutProps) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const isDisabled = disabled || loading;

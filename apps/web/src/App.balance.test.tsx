@@ -35,7 +35,7 @@ describe("App balance route", () => {
   it("shows the balance of the Trip with a session", async () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: completeBalance });
     const container = await render(`/trips/${tripId}/balance`, { auth, sessionStorage: storage(true), balance: { get }, members: { list: vi.fn().mockResolvedValue({ ok: false, error: { kind: "network" } }) } });
-    expect(container.querySelector("h1")?.textContent).toBe("Balance");
+    expect(container.querySelector("h1")?.textContent).toBe("Gastos");
     expect(container.textContent).toContain("Pesos (ARS)");
     expect(get).toHaveBeenCalledExactlyOnceWith(tripId);
   });
@@ -43,17 +43,17 @@ describe("App balance route", () => {
     const get = vi.fn();
     const container = await render(`/trips/${tripId}/balance`, { auth: {}, sessionStorage: storage(false), balance: { get } });
     expect(container.textContent).toContain("Iniciar sesión");
-    expect(container.querySelector("h1")?.textContent).not.toBe("Balance");
+    expect(container.querySelector("h1")?.textContent).not.toBe("Gastos");
     expect(get).not.toHaveBeenCalled();
   });
   it("fails as a server error when no balance adapter is wired", async () => {
     const container = await render(`/trips/${tripId}/balance`, { auth, sessionStorage: storage(true) });
-    expect(container.textContent).toContain("No pudimos cargar el balance.");
+    expect(container.textContent).toContain("No pudimos cargar los gastos.");
   });
   it("is reached from the itinerary", async () => {
     const container = await render(`/trips/${tripId}/itinerary`, { auth, sessionStorage: storage(true), itinerary: { get: vi.fn().mockResolvedValue({ ok: true, value: itineraryFixture() }) }, balance: { get: vi.fn().mockResolvedValue({ ok: true, value: completeBalance }) } });
-    await click(link(container, "Balance"));
-    expect(container.querySelector("h1")?.textContent).toBe("Balance");
+    await click(link(container, "Gastos"));
+    expect(container.querySelector("h1")?.textContent).toBe("Gastos");
     await click(link(container, "Volver al itinerario"));
     expect(container.querySelector("main h2")?.textContent).toBe("Itinerario");
   });
@@ -69,7 +69,7 @@ describe("App balance route", () => {
     expect(container.querySelector("h1")?.textContent).toBe("Editar recuerdo");
     expect(document.activeElement).toBe(container.querySelector('button[name="split"]'));
     await click(button(container, "Cancelar"));
-    expect(container.querySelector("h1")?.textContent).toBe("Balance");
+    expect(container.querySelector("h1")?.textContent).toBe("Gastos");
     expect(get).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain("Pesos (ARS)");
     expect(container.textContent).not.toContain("Gastos por completar");
@@ -105,7 +105,7 @@ describe("App balance route", () => {
     expect(update.mock.calls[0]![0]).toBe(tripId);
     expect(update.mock.calls[0]![1]).toBe(expensePostId);
     expect(update.mock.calls[0]![2]).toEqual({ expense: { payments: [{ userId: me, unit: "amount", value: 25.5 }] } });
-    expect(container.querySelector("h1")?.textContent).toBe("Balance");
+    expect(container.querySelector("h1")?.textContent).toBe("Gastos");
     expect(get).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain("Pesos (ARS)");
     expect(container.textContent).toContain("1 gasto incluido");
@@ -114,7 +114,7 @@ describe("App balance route", () => {
   it("an admin goes from the balance to the configuration, changes the mode, saves, goes back and sees the new mode", async () => {
     const registerBalance: TripBalance = { tripId, expenseMode: "register", currencies: [], excludedExpenses: [], includedExpenseCount: 0 };
     const get = vi.fn().mockResolvedValueOnce({ ok: true, value: registerBalance }).mockResolvedValue({ ok: true, value: completeBalance });
-    const tripDetail = { kind: "member", id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, visibility: "private", expenseMode: "register" };
+    const tripDetail = { id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, expenseMode: "register" };
     const updateConfiguration = vi.fn().mockResolvedValue({ ok: true, value: { ...tripDetail, expenseMode: "balance" } });
     const members = { list: vi.fn().mockResolvedValue({ ok: true, value: { currentUserId: me, ownerId: me, members: [
       { id: itineraryId(100), userId: me, name: "Ana", role: "admin", isOwner: true, joinedAt: "2026-01-01T00:00:00.000Z" }] } }) };
@@ -124,7 +124,7 @@ describe("App balance route", () => {
     const root = createRoot(container); roots.push(root);
     await act(async () => root.render(<MemoryRouter initialEntries={[`/trips/${tripId}/balance`]}><BackHandle />
       <App auth={auth} sessionStorage={storage(true)} balance={{ get }} members={members as never} trips={{ get: vi.fn().mockResolvedValue({ ok: true, value: tripDetail }), updateConfiguration } as never} /></MemoryRouter>));
-    expect(container.textContent).toContain("modo registro");
+    expect(container.textContent).toContain("El balance está desactivado");
     await click(link(container, "Configurar modo de gastos"));
     expect(container.querySelector("h1")?.textContent).toBe("Configuración del viaje");
     await act(async () => {
@@ -135,9 +135,9 @@ describe("App balance route", () => {
     await act(async () => container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { expenseMode: "balance" });
     await act(async () => back());
-    expect(container.querySelector("h1")?.textContent).toBe("Balance");
+    expect(container.querySelector("h1")?.textContent).toBe("Gastos");
     expect(get).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain("Pesos (ARS)");
-    expect(container.textContent).not.toContain("modo registro");
+    expect(container.textContent).not.toContain("El balance está desactivado");
   });
 });

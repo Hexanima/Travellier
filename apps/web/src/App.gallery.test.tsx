@@ -126,10 +126,10 @@ describe("App gallery integration", () => {
     expect(title(container)).toBe("Fotos");
     expect(dialog()).toBeNull();
   });
-  it("deep link detail without history: «Volver» reopens the viewer and closing it stays on the grid", async () => {
+  it("deep link detail without history: «Volver a las fotos» reopens the viewer and closing it stays on the grid", async () => {
     const origin = { path: `${base}/photos`, label: "fotos", anchor: `data-photo=${itineraryId(2)}`, scrollY: 0, viewer: true };
     const container = await render({ pathname: `${base}/${itineraryId(502)}`, state: { origin } }, props());
-    await click(named("button", "Volver", container));
+    await click(named("a", "Volver a las fotos", container));
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Foto 2 de 2");
     await closeViewer();
     expect(dialog()).toBeNull();

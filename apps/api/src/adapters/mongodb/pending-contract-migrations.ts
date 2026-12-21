@@ -26,6 +26,9 @@ export const RATE_LIMIT_MIGRATION_ID = "0009-rate-limit-ttl-index";
 export const NOTIFICATION_RETENTION_MIGRATION_ID = "0011-notification-retention-ttl-index";
 const NOTIFICATION_RETENTION_SECONDS = 90 * 24 * 3600;
 
+/** Places to stay (`lodgings`): additive index; unique because a destination has one at most. */
+export const LODGING_MIGRATION_ID = "0012-lodging-indexes";
+
 const pendingMigrations: {
   id: string;
   collections: { name: string; indexes: IndexDescription[] }[];
@@ -62,6 +65,10 @@ const pendingMigrations: {
     id: NOTIFICATION_RETENTION_MIGRATION_ID,
     collections: [{ name: "outboxEvents", indexes: [{ key: { createdAt: 1 }, name: "createdAt_retention_ttl", expireAfterSeconds: NOTIFICATION_RETENTION_SECONDS,
       partialFilterExpression: { status: { $in: ["sent", "skipped", "failed"] } } }] }],
+  },
+  {
+    id: LODGING_MIGRATION_ID,
+    collections: [{ name: "lodgings", indexes: [{ key: { tripId: 1, destinationId: 1 }, name: "tripId_destinationId_unique", unique: true }] }],
   },
   {
     id: RATE_LIMIT_MIGRATION_ID,

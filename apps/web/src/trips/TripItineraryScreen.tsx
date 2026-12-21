@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState } from "../components/index.js";
+import { Button, Feedback, Icon, List, ListItem, LoadingState, type IconName } from "../components/index.js";
 import type { TripFailure, TripManagementApi } from "./trip-management-api.js";
 import type { ItineraryPostResponse, TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
 import { localDateKey, projectItineraryView, type ItineraryViewItem } from "./trip-itinerary-view.js";
-import { formatCents, formatExpenseAmount, formatLocalDate, localDayKey, type ExpenseTotals } from "./expense-format.js";
+import { formatExpenseAmount, formatLocalDate, localDayKey } from "./expense-format.js";
 import { formatDuration } from "./activity-duration.js";
 import { formatActivityClock, formatActivityRange } from "./activity-time-format.js";
 import { ActivityDialog, type ActivityDialogRequest } from "./ActivityDialog.js";
@@ -14,6 +14,9 @@ import type { ParticipationResponse, TripParticipationApi } from "./trip-partici
 import { ParticipationConflictModal } from "./ParticipationConflictModal.js";
 import { ActivityParticipationControls } from "./ActivityParticipationControls.js";
 import { useActivityParticipations } from "./use-activity-participations.js";
+import { ActivityAttendance } from "./ActivityAttendance.js";
+import { useAttendance } from "./use-attendance.js";
+import { authorLabel, loadPeople, unknownPeople, type PhotoPeople } from "./photo-people.js";
 import { PostLink } from "./post-navigation.js";
 import { useRestorePosition } from "./use-restore-position.js";
 import { itineraryAnchor, noticesOrigin, originLabel, readOrigin } from "./post-origin.js";
@@ -30,7 +33,7 @@ import { useInTripShell, useTripName } from "./trip-state.js";
 import { useRefreshGuard, useTripRefreshLoader, type RefreshLoader } from "./trip-refresh.js";
 import { sameValue } from "./same-value.js";
 import { Heading } from "./Heading.js";
-import { TransportCostSummary } from "./TransportCostSummary.js";
+import { ExpenseLines } from "./ExpenseLines.js";
 import { DestinationPicker } from "./DestinationPicker.js";
 import { destinationChoices, destinationForDate } from "./trip-itinerary-destinations.js";
 import "./itinerary.css";
@@ -47,23 +50,14 @@ type Props = { itinerary: TripItineraryApi; activities?: TripActivityApi; partic
   /** Clock used to decide which day the itinerary opens on (test seam). */
   now?: () => Date };
 type LoadState = { kind: "loading" } | { kind: "ready"; value: TripItineraryResponse } | { kind: "error"; error: TripFailure };
+const transportIcons: Record<keyof typeof transportLabels, IconName> = { flight: "plane", bus_long: "bus", bus_local: "bus", car: "car", other: "route" };
+/** A band that covers the whole local day says so instead of «00:00 – 00:00». */
+const coversDay = (startsAt: string, endsAt: string | null, timeZone: string) => endsAt !== null && endsAt !== startsAt &&
+  formatActivityClock(startsAt, timeZone) === "00:00" && formatActivityClock(endsAt, timeZone) === "00:00";
 const bandLabels = { transit_out: "Tránsito de ida", activity: "Actividades", transit_return: "Tránsito de vuelta" };
 const chipLabel = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 /** Attribution of an expense as the server read it: where it was counted (activity or publication) and when it happened. */
 type Attribution = { source: "activity" | "publication"; occurredAt: string; publishedAt: string };
-/** Per currency, never mixed; amounts with no currency are counted but not added. */
-function ExpenseLines({ totals, empty }: { totals: ExpenseTotals; empty?: string }) {
-  return <>
-    {totals.byCurrency.map((entry) => <p className="itinerary-expense-total" key={entry.currency} data-expense-currency={entry.currency}>
-      <strong>{formatCents(entry.totalCents, entry.currency)}</strong> · <span>{plural(entry.expenseCount, "gasto", "gastos")}</span></p>)}
-    {totals.withoutCurrency.expenseCount > 0 ? <p className="itinerary-expense-total itinerary-expense-total--no-currency">
-      {plural(totals.withoutCurrency.expenseCount, "gasto sin moneda indicada", "gastos sin moneda indicada")} (no se suman)</p> : null}
-    {totals.invalidAmount.expenseCount > 0 ? <p className="itinerary-expense-total itinerary-expense-total--no-currency">
-      {plural(totals.invalidAmount.expenseCount, "gasto con importe no válido", "gastos con importe no válido")} (no se suman)</p> : null}
-    {totals.expenseCount === 0 && empty ? <p>{empty}</p> : null}
-  </>;
-}
 
 /** El refresco fallido: solo cambia la primera frase; la promesa sobre lo que queda en pantalla es la misma para cualquier causa. */
 const refreshFailure = "No pudimos actualizar el itinerario.";
@@ -130,6 +124,29 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
   const activityIds = useMemo(() => state.kind === "ready" ? state.value.activities.map((activity) => activity.id) : [], [state]);
   const participation = useActivityParticipations(tripId, activityIds, participations);
   const trigger = useRef<HTMLElement | null>(null);
+  // Names and who goes are a complement: the itinerary never waits for them.
+  const [people, setPeople] = useState<PhotoPeople>(unknownPeople);
+  useEffect(() => {
+    if (!tripId || !members) return;
+    let cancelled = false;
+    void loadPeople(members, tripId).then((loaded) => { if (!cancelled) setPeople(loaded); });
+    return () => { cancelled = true; };
+  }, [tripId, members]);
+  // The own answers are part of who goes: any saved change reads the list again.
+  // Learning an answer for the first time is not a change: the list was already asked for.
+  const answers = useRef(new Map<string, string>());
+  const [answered, setAnswered] = useState(0);
+  useEffect(() => {
+    let changed = false;
+    for (const [id, entry] of Object.entries(participation.states)) {
+      if (entry.kind !== "ready" || entry.saving) continue;
+      if (answers.current.has(id) && answers.current.get(id) !== entry.status) changed = true;
+      answers.current.set(id, entry.status);
+    }
+    if (changed) setAnswered((value) => value + 1);
+  }, [participation.states]);
+  const attendance = useAttendance(tripId, participations, `${answered}|${attempt}`);
+  const attendanceOf = (activityId: string, detailed = false) => attendance ? <ActivityAttendance userIds={attendance.get(activityId) ?? []} people={people} detailed={detailed} /> : null;
   const participationControls = (activityId: string, title: string) => participations ? <ActivityParticipationControls
     title={title} state={participation.states[activityId]} timeZone={timeZone}
     onChange={(status, element) => { trigger.current = element; void participation.change(activityId, status); }}
@@ -308,29 +325,19 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
     if (!byTap && !initialDefault && selectedDate) chipRefs.current.get(selectedDate)?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [selectedDate]); // eslint-disable-line react-hooks/exhaustive-deps
   const attributions = useMemo(() => new Map((state.kind === "ready" ? state.value.expenses : []).map((row) => [row.postId, row as Attribution] as const)), [state]);
-  const outsideExpensesRef = useRef<HTMLElement>(null);
-  const showOutsideExpenses = () => {
-    outsideExpensesRef.current?.focus({ preventScroll: true });
-    outsideExpensesRef.current?.scrollIntoView?.({ block: "start" });
-  };
   const unavailable = state.kind === "error" && ["not-found", "forbidden"].includes(state.error.kind);
   const calendar = new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const publication = new Intl.DateTimeFormat("es-AR", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const body = <>
       <header className="itinerary-header">
-        {inShell ? <h2>Itinerario</h2> : <h1>Itinerario</h1>}
-        <p>El viaje, día a día. Horarios en tu zona local.</p>
+        {/* Dentro del viaje la pestaña ya dice dónde estás: el título queda para lectores de pantalla. */}
+        {inShell ? <h2 className="ui-visually-hidden">Itinerario</h2> : <h1>Itinerario</h1>}
         {/* One group of secondary buttons instead of stacked text links. Without days the way to the transports belongs to the empty state alone: there it is the single action. */}
-        {/* Entry to the balance, also in register mode (it explains why there are no debts and keeps the way to the expenses). It lives in the itinerary panel: the balance opens outside the tabs. */}
+        {/* Every expense of the Trip, its balance and the transport costs live in one screen, outside the tabs; here only the ones of the day. */}
         {state.kind === "ready" ? <div className="itinerary-header-actions">
-          {days.length > 0 ? <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/journey`}>Destinos y transportes</Link> : null}
-          <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/balance`}>Balance</Link>
+          {days.length > 0 ? <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/journey`}><Icon name="route" />Destinos y estadía</Link> : null}
+          <Link className="ui-button ui-button--secondary" to={`/trips/${tripId}/balance`}><Icon name="money" />Gastos</Link>
         </div> : null}
-        {/* The native calendar sync (T96) and the .ics export (static copy) stay in the itinerary panel. */}
-        {state.kind === "ready" && calendarSync && tripId ? <CalendarSync service={calendarSync} tripId={tripId} itinerary={itinerary} loaded={state.value} timeZone={timeZone} /> : null}
-        {/* An empty itinerary already says so in its own card: the export notice would repeat it. It belongs where there is content that cannot be exported. */}
-        {state.kind === "ready" && days.length > 0 ? <ExportIcsButton tripName={tripName || shellName} itinerary={state.value} timeZone={timeZone} {...icsExport}
-          resolveTripName={trips && tripId ? async () => { const result = await trips.get(tripId); return result.ok ? result.value.name : undefined; } : undefined} /> : null}
       </header>
       {state.kind === "ready" && saved ? <Feedback variant="success">Actividad guardada.</Feedback> : null}
       {state.kind === "ready" && notice ? <div ref={noticeRef} tabIndex={-1}><Feedback variant={notice.variant}>{notice.text}</Feedback></div> : null}
@@ -347,13 +354,6 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
         {state.error.kind === "unauthorized" ? <Link to="/login">Iniciar sesión</Link>
           : !unavailable ? <Button onClick={() => setAttempt((value) => value + 1)}>Reintentar</Button> : null}
       </div> : null}
-      {state.kind === "ready" && view && view.tripExpenses.expenseCount > 0 ? <section className="itinerary-trip-expenses" aria-labelledby="itinerary-trip-expenses">
-        <Heading level={sub} id="itinerary-trip-expenses">Gastos del viaje</Heading>
-        <ExpenseLines totals={view.tripExpenses} />
-        {view.outsideExpensePosts.length > 0 ? <Button variant="secondary" onClick={showOutsideExpenses}>Ver gastos fuera del itinerario ({view.outsideExpensePosts.length})</Button> : null}
-      </section> : null}
-      {state.kind === "ready" ? <TransportCostSummary totals={state.value.transportCostTotals} transports={state.value.transports}
-        destinations={state.value.destinations} headingLevel={sub} /> : null}
       {state.kind === "ready" && days.length === 0 ? <section className="trips-empty">
         <Heading level={sub}>Todavía no hay itinerario</Heading>
         <p>Configurá los transportes para ver las fechas y franjas del viaje.</p>
@@ -362,7 +362,7 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
       {/* The stop selector travels with the calendar: without days no stop can be chosen and the banner only repeated the empty state. */}
       {state.kind === "ready" && days.length > 0 && choices.length > 0 ? <>
         <button type="button" className="ui-button itinerary-destination-banner" aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>
-          {currentDestination ? `Destino: ${currentDestination.name} · Ver destinos` : "Ver destinos"}</button>
+          <Icon name="pin" /><span>{currentDestination ? `Destino: ${currentDestination.name} · Ver destinos` : "Ver destinos"}</span><Icon name="forward" /></button>
         {pickerOpen ? <DestinationPicker choices={choices} current={currentDestination?.id} timeZone={timeZone}
           onSelect={chooseDestination} onClose={() => setPickerOpen(false)} /> : null}
       </> : null}
@@ -382,42 +382,38 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
               <header className="itinerary-band-header">
                 <div><Heading level={sub + 1 as 3 | 4} id={`band-${segment.key}`}>{bandLabels[segment.type]}</Heading><p>{segment.destinationName}</p></div>
                 <p className="itinerary-range">
-                  {segment.endsAt === null ? "Desde " : null}<time dateTime={segment.startsAt}>{formatActivityClock(segment.startsAt, timeZone)}</time>
-                  {segment.endsAt !== null && segment.endsAt !== segment.startsAt ? <> – <time dateTime={segment.endsAt}>{formatActivityClock(segment.endsAt, timeZone)}</time></> : null}
+                  {coversDay(segment.startsAt, segment.endsAt, timeZone) ? "Todo el día" : null}
+                  <span hidden={coversDay(segment.startsAt, segment.endsAt, timeZone)}>{segment.endsAt === null ? "Desde " : null}<time dateTime={segment.startsAt}>{formatActivityClock(segment.startsAt, timeZone)}</time>
+                  {segment.endsAt !== null && segment.endsAt !== segment.startsAt ? <> – <time dateTime={segment.endsAt}>{formatActivityClock(segment.endsAt, timeZone)}</time></> : null}</span>
                 </p>
               </header>
+              {segment.items.length > 0 ? <List className="itinerary-items" aria-label={`${bandLabels[segment.type]} en ${segment.destinationName}`}>
+                {segment.items.map((item) => <AgendaItem titleLevel={sub + 2 as 4 | 5} tripId={tripId ?? ""} key={`${item.kind}-${item.id}`} item={item} publication={publication} timeZone={timeZone} attributions={attributions} people={people}
+                  participation={item.kind === "activity" ? participationControls(item.id, item.activity.title) : null}
+                  attendance={item.kind === "activity" ? attendanceOf(item.id) : null}
+                  disabled={refreshing} onActivity={activities ? openDetail : undefined} onTransport={openTransport} />)}
+              </List> : <p className="itinerary-band-empty">{segment.type === "activity" ? "Todavía no hay planes para este día." : "Sin registros en esta franja."}</p>}
               {activities && segment.type === "activity" && segment.endsAt !== null && Date.parse(segment.endsAt) > Date.parse(segment.startsAt) &&
                 day.segments.findIndex((candidate) => candidate.type === "activity" && candidate.startsAt === segment.startsAt && candidate.endsAt === segment.endsAt && candidate.destinationId === segment.destinationId) === index
-                ? <Button className="activity-create" disabled={refreshing} onClick={() => { setSaved(false); setNotice(undefined); setCreating({ kind: "create", selection: { ...segment, date: day.date } }); }}>Crear actividad</Button> : null}
-              {segment.items.length > 0 ? <List className="itinerary-items" aria-label={`${bandLabels[segment.type]} en ${segment.destinationName}`}>
-                {segment.items.map((item) => <AgendaItem titleLevel={sub + 2 as 4 | 5} tripId={tripId ?? ""} key={`${item.kind}-${item.id}`} item={item} publication={publication} timeZone={timeZone} attributions={attributions}
-                  participation={item.kind === "activity" ? participationControls(item.id, item.activity.title) : null}
-                  disabled={refreshing} onActivity={activities ? openDetail : undefined} onTransport={openTransport} />)}
-              </List> : <p className="itinerary-band-empty">{segment.type === "activity" ? "Sin actividades ni posts en esta franja." : "Sin registros en esta franja."}</p>}
+                ? <Button variant="secondary" className="activity-create" disabled={refreshing} onClick={() => { setSaved(false); setNotice(undefined); setCreating({ kind: "create", selection: { ...segment, date: day.date } }); }}><Icon name="plus" />Crear actividad</Button> : null}
             </section>)}
           </div>
           <div className="itinerary-expenses" data-itinerary-expenses>
-            <p><strong>Gastos del día</strong><span>{state.value.expenseMode === "balance" ? "Modo balance" : "Modo registro"}</span></p>
+            <p><strong>Gastos del día</strong></p>
             <ExpenseLines totals={day.expenseSummary} empty="Sin gastos registrados." />
           </div>
         </section>)}
       </div> : null}
+      {/* Calendario y exportación: se consultan de vez en cuando, así que van después de los planes del día. */}
+      {/* The native calendar sync (T96) and the .ics export (static copy) stay in the itinerary panel. */}
+      {state.kind === "ready" && calendarSync && tripId ? <CalendarSync service={calendarSync} tripId={tripId} itinerary={itinerary} loaded={state.value} timeZone={timeZone} /> : null}
+      {/* An empty itinerary already says so in its own card: the export notice would repeat it. It belongs where there is content that cannot be exported. */}
+      {state.kind === "ready" && days.length > 0 ? <ExportIcsButton tripName={tripName || shellName} itinerary={state.value} timeZone={timeZone} {...icsExport}
+        resolveTripName={trips && tripId ? async () => { const result = await trips.get(tripId); return result.ok ? result.value.name : undefined; } : undefined} /> : null}
       {state.kind === "ready" && outsidePosts.length > 0 ? <section className="itinerary-outside-posts" aria-labelledby="itinerary-outside-posts">
         <Heading level={sub} id="itinerary-outside-posts">Publicaciones fuera del itinerario</Heading>
         <List className="itinerary-posts">
-          {outsidePosts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId ?? ""} post={post} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
-        </List>
-      </section> : null}
-      {state.kind === "ready" && view && view.outsideExpensePosts.length > 0 ? <section ref={outsideExpensesRef} tabIndex={-1} className="itinerary-outside-expenses" aria-labelledby="itinerary-outside-expenses">
-        <Heading level={sub} id="itinerary-outside-expenses">Gastos fuera del itinerario</Heading>
-        <ExpenseLines totals={view.outsideExpenses} />
-        <List className="itinerary-posts">
-          {view.outsideExpensePosts.map((post) => <ListItem className="itinerary-nested-post itinerary-outside-expenses__item" key={post.id} data-outside-expense={post.id}>
-            <p className="itinerary-post-description"><PostLink tripId={tripId ?? ""} postId={post.id} anchor={itineraryAnchor(post.id)} label="itinerario">
-              {post.description ?? "Post sin descripción."}</PostLink></p>
-            <p className="itinerary-post-expense"><strong>{formatExpenseAmount(post.expense!)}</strong>{post.expense!.breakdown ? <span>{post.expense!.breakdown}</span> : null}</p>
-            <p className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></p>
-          </ListItem>)}
+          {outsidePosts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId ?? ""} post={post} people={people} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
         </List>
       </section> : null}
       {state.kind === "ready" && confirmingId && confirming?.kind === "ready" && confirming.confirming ? <div className="participation-conflict-layer"><ParticipationConflictModal
@@ -429,6 +425,7 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
         busy={dialogParticipation?.kind === "ready" && !!(dialogParticipation.saving || dialogParticipation.confirming)}
         participation={dialog.kind === "detail" ? participationControls(dialog.activityId,
           state.value.activities.find((activity) => activity.id === dialog.activityId)?.title ?? "esta actividad") : null}
+        attendance={dialog.kind === "detail" ? attendanceOf(dialog.activityId, true) : null}
         memories={dialog.kind === "detail" && members ? <ActivityMemories tripId={tripId ?? ""} activityId={dialog.activityId}
           activityTitle={state.value.activities.find((activity) => activity.id === dialog.activityId)?.title ?? "esta actividad"}
           itinerary={state.value} members={members} timeZone={timeZone} tab={tab} onTab={setTab}
@@ -443,51 +440,52 @@ function ItineraryContent({ tripId, itinerary, activities, participations, membe
     <div className="trips-panel">
       {/* Opened from the notices center (state kept by the `?activity` changes): the way back is that center, never another Trip. */}
       {readOrigin(location.state, tripId ?? "").label === "avisos"
-        ? <Link className="trips-back" to={noticesOrigin.path}>{originLabel("avisos")}</Link>
-        : <Link className="trips-back" to="/trips">Volver a mis viajes</Link>}
+        ? <Link className="trips-back" to={noticesOrigin.path}><Icon name="back" />{originLabel("avisos")}</Link>
+        : <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>}
       {body}
     </div>
   </main>;
 }
 
-function AgendaItem({ titleLevel, tripId, item, publication, timeZone, attributions, onActivity, onTransport, disabled, participation }: { titleLevel: 4 | 5; tripId: string; item: ItineraryViewItem; publication: Intl.DateTimeFormat; timeZone: string;
-  attributions: ReadonlyMap<string, Attribution>;
-  onActivity?: (id: string) => void; onTransport?: (id: string) => void; disabled: boolean; participation?: ReactNode }) {
+function AgendaItem({ titleLevel, tripId, item, publication, timeZone, attributions, people, onActivity, onTransport, disabled, participation, attendance }: { titleLevel: 4 | 5; tripId: string; item: ItineraryViewItem; publication: Intl.DateTimeFormat; timeZone: string;
+  attributions: ReadonlyMap<string, Attribution>; people: PhotoPeople;
+  onActivity?: (id: string) => void; onTransport?: (id: string) => void; disabled: boolean; participation?: ReactNode; attendance?: ReactNode }) {
   const range = item.kind === "activity" ? formatActivityRange(item.activity, timeZone) : undefined;
   return <ListItem className="itinerary-item" data-itinerary-item={item.id}>
     <time className="itinerary-item-time" dateTime={item.at}>{range?.start ?? formatActivityClock(item.at, timeZone)}</time>
     <div className="itinerary-item-content">
       {item.kind === "transport" ? <>
-        <Heading level={titleLevel}>{onTransport ? <Button className="transport-title" disabled={disabled} onClick={() => onTransport(item.id)}>{transportLabels[item.transport.type]}</Button> : transportLabels[item.transport.type]}</Heading>
+        <Heading level={titleLevel}>{onTransport ? <Button className="transport-title" disabled={disabled} onClick={() => onTransport(item.id)}><Icon name={transportIcons[item.transport.type]} />{transportLabels[item.transport.type]}</Button> : transportLabels[item.transport.type]}</Heading>
         <p>{item.transport.departurePlace} → {item.transport.arrivalPlace}</p>
         <p className="itinerary-secondary">Salida <time dateTime={item.transport.departureAt}>{publication.format(new Date(item.transport.departureAt))}</time>
           <br />Llegada <time dateTime={item.transport.arrivalAt}>{publication.format(new Date(item.transport.arrivalAt))}</time></p>
         {item.posts.length > 0 ? <List className="itinerary-posts" aria-label={`Recuerdos de ${transportLabels[item.transport.type]}`}>
-          {item.posts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId} post={post} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
+          {item.posts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId} post={post} people={people} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
         </List> : null}
       </> : item.kind === "activity" ? <>
         <Heading level={titleLevel}>{onActivity ? <Button className="activity-title" disabled={disabled} onClick={() => onActivity(item.id)}>{item.activity.title}</Button> : item.activity.title}</Heading>
         {item.activity.description ? <p>{item.activity.description}</p> : null}
         {range?.endIso ? <p className="itinerary-secondary">Hasta <time dateTime={range.endIso}>{range.end}</time>{range.endDateLabel ? ` del ${range.endDateLabel}` : ""}
-          {" · "}Duración {formatDuration(item.activity.durationMinutes!)}</p> : null}
+          {" · "}{formatDuration(item.activity.durationMinutes!)}</p> : null}
+        {attendance}
         {participation}
-        {item.posts.length > 0 ? <List className="itinerary-posts" aria-label={`Posts de ${item.activity.title}`}>
-          {item.posts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId} post={post} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
+        {item.posts.length > 0 ? <List className="itinerary-posts" aria-label={`Recuerdos de ${item.activity.title}`}>
+          {item.posts.map((post) => <ListItem className="itinerary-nested-post" key={post.id}><PostSummary tripId={tripId} post={post} people={people} publication={publication} timeZone={timeZone} attribution={attributions.get(post.id)} /></ListItem>)}
         </List> : null}
-      </> : <PostSummary tripId={tripId} post={item.post} publication={publication} timeZone={timeZone} attribution={attributions.get(item.post.id)} />}
+      </> : <PostSummary tripId={tripId} post={item.post} people={people} publication={publication} timeZone={timeZone} attribution={attributions.get(item.post.id)} />}
     </div>
   </ListItem>;
 }
 
-function PostSummary({ tripId, post, publication, timeZone, attribution }: { tripId: string; post: ItineraryPostResponse; publication: Intl.DateTimeFormat; timeZone: string; attribution?: Attribution }) {
+function PostSummary({ tripId, post, people, publication, timeZone, attribution }: { tripId: string; post: ItineraryPostResponse; people: PhotoPeople; publication: Intl.DateTimeFormat; timeZone: string; attribution?: Attribution }) {
   // Only when the expense was counted on an activity of another local day than the publication one.
   const moved = post.expense !== null && attribution?.source === "activity" && localDayKey(attribution.occurredAt, timeZone) !== localDayKey(attribution.publishedAt, timeZone);
-  return <div data-itinerary-post={post.id} tabIndex={-1}>
+  return <div className="itinerary-post" data-itinerary-post={post.id} tabIndex={-1}>
+    <p className="itinerary-secondary"><strong>{authorLabel(people, post.authorId)}</strong> · <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></p>
     <p className="itinerary-post-description"><PostLink tripId={tripId} postId={post.id} anchor={itineraryAnchor(post.id)} label="itinerario">
-      {post.description ?? "Post sin descripción."}</PostLink></p>
-    <p className="itinerary-secondary">Publicado <time dateTime={post.createdAt}>{publication.format(new Date(post.createdAt))}</time></p>
+      {post.description?.trim() ? post.description : post.mapsUrl ? "Compartió una ubicación." : "Recuerdo sin texto."}</PostLink></p>
     {post.context.rootTransportId !== null ? <p className="itinerary-secondary">Vinculado a transporte</p> : null}
-    {post.context.parentPostId !== null ? <p className="itinerary-secondary">Relacionado con otro post</p> : null}
+    {post.context.parentPostId !== null ? <p className="itinerary-secondary">Continúa otro recuerdo</p> : null}
     {post.expense !== null ? <p className="itinerary-post-expense"><strong>Gasto: {formatExpenseAmount(post.expense)}</strong>
       {post.expense.breakdown ? <span>{post.expense.breakdown}</span> : null}</p> : null}
     {moved && attribution ? <p className="itinerary-secondary">Gasto del <span className="expense-date">{formatLocalDate(attribution.occurredAt, timeZone)}</span> · Publicado <span className="expense-date">{formatLocalDate(attribution.publishedAt, timeZone)}</span></p> : null}

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, TextAreaField, TextField } from "../components/index.js";
+import { Button, DateField, Feedback, TextAreaField, TextField, TimeField } from "../components/index.js";
 import { initialActivityValues, prepareActivityInput, type ActivityFormContext, type ActivityFormValues } from "./activity-form-state.js";
 import type { ActivityInput, ActivityResponse, TripActivityApi } from "./trip-activity-api.js";
 import type { TripFailure } from "./trip-management-api.js";
@@ -17,9 +17,11 @@ type Props = { context: ActivityFormContext; activities: Pick<TripActivityApi, "
   knownActivities?: readonly ActivityResponse[];
   onSaved: (activity: ActivityResponse, participation: ParticipationResponse | null) => void; onBusyChange: (busy: boolean) => void;
   /** Exit of the form used by the native back press (the dialog close). Without it the form does not take the press. */
-  onExit?: () => void };
+  onExit?: () => void;
+  /** Guarded exit for the dialog around the form: closing with unsaved changes asks first. */
+  exitRef?: RefObject<(() => void) | null> };
 type PendingConfirmation = { changes: ActivityInput; confirmation: ParticipationConfirmation; stale: boolean };
-export function ActivityForm({ context, activities, existing, knownActivities = [], onSaved, onBusyChange, onExit }: Props) {
+export function ActivityForm({ context, activities, existing, knownActivities = [], onSaved, onBusyChange, onExit, exitRef }: Props) {
   const [timeZone] = useState(context.timeZone);
   const localContext = { ...context, timeZone };
   const [values, setValues] = useState(() => initialActivityValues(localContext, existing));
@@ -97,33 +99,28 @@ export function ActivityForm({ context, activities, existing, knownActivities = 
         : "Revisá este campo.",
     ])));
   };
-  const clock = new Intl.DateTimeFormat("es-AR", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", fractionalSecondDigits: 3, hourCycle: "h23" });
-  const exactScheduledAt = values.originalScheduledAt && toLocalDateTime(values.originalScheduledAt, timeZone) === `${values.date}T${values.time}`
-    ? values.originalScheduledAt : undefined;
+  const clockFormat = new Intl.DateTimeFormat("es-AR", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const clock = (iso: string) => clockFormat.format(new Date(iso));
   return <form ref={formRef} className="activity-form" onSubmit={(event) => void submit(event)} noValidate>
-    <p className="activity-context">{existing ? <>Horarios en {timeZone}<br />
-      Podés reprogramar dentro de las franjas de actividad de este destino.</> : <>
-      {context.selection.date.split("-").reverse().join("/")} · Horarios en {timeZone}<br />
-      Franja disponible: {clock.format(new Date(context.selection.startsAt))}{context.selection.endsAt ? ` – ${clock.format(new Date(context.selection.endsAt))}` : ""}.</>}</p>
+    <p className="activity-context">{existing ? "Podés moverla a cualquier momento en que estén en este destino."
+      : `Podés planear algo entre el ${clock(context.selection.startsAt)}${context.selection.endsAt ? ` y el ${clock(context.selection.endsAt)}` : " en adelante"}.`}</p>
     <TextField label="Título" name="title" value={values.title} required loading={saving} error={errors.title} onChange={(event) => update("title", event.target.value)} />
     <div className="activity-date-time">
-      <TextField label="Fecha" name="date" type="date" value={values.date} required loading={saving} error={errors.date}
-        onChange={(event) => update("date", event.target.value)} />
-      <TextField label="Hora prevista" name="time" type="time" value={values.time} required loading={saving}
-        error={errors.time ?? errors.scheduledAt ?? errors.dayId} onChange={(event) => update("time", event.target.value)} />
+      <DateField label="Fecha" name="date" value={values.date} required loading={saving} error={errors.date}
+        onChange={(value) => update("date", value)} />
+      <TimeField label="Hora prevista" name="time" value={values.time} required loading={saving}
+        error={errors.time ?? errors.scheduledAt ?? errors.dayId} onChange={(value) => update("time", value)} />
     </div>
     <fieldset className="activity-duration" disabled={saving}>
       <legend>Duración estimada · opcional</legend>
       <div className="activity-date-time">
         <TextField label="Horas" name="durationHours" type="text" inputMode="numeric" value={values.durationHours} loading={saving}
           error={errors.durationHours} onChange={(event) => update("durationHours", event.target.value)} />
-        <TextField label="Minutos de duración" name="durationMinutes" type="text" inputMode="numeric" value={values.durationMinutes} loading={saving}
+        <TextField label="Minutos" name="durationMinutes" type="text" inputMode="numeric" value={values.durationMinutes} loading={saving}
           error={errors.durationMinutes} onChange={(event) => update("durationMinutes", event.target.value)} />
       </div>
     </fieldset>
-    {!existing ? <Button type="button" variant="secondary" disabled={saving} onClick={chooseWindowStart}>Usar inicio de franja</Button> : null}
-    {exactScheduledAt ? <p className="activity-context">Hora exacta: <time dateTime={exactScheduledAt}>{clock.format(new Date(exactScheduledAt))}</time>.</p> : null}
+    {!existing ? <Button type="button" variant="secondary" disabled={saving} onClick={chooseWindowStart}>Usar la primera hora disponible</Button> : null}
     <TextAreaField label="Descripción (opcional)" name="description" value={values.description} loading={saving} error={errors.description}
       onChange={(event) => update("description", event.target.value)} />
     <TextField label="Vínculo de Maps (opcional)" name="mapsUrl" type="text" inputMode="url" value={values.mapsUrl} loading={saving} error={errors.mapsUrl}
@@ -134,9 +131,9 @@ export function ActivityForm({ context, activities, existing, knownActivities = 
       : failure.kind === "unauthorized" ? <>Tu sesión venció. <a href="/login">Iniciar sesión</a></>
       : failure.kind === "not-found" || failure.kind === "forbidden" ? "La actividad o el día ya no están disponibles. Volvé a cargar el itinerario."
       : networkNotice(failure, "No pudimos guardar la actividad. Revisá tu conexión e intentá nuevamente.")}</Feedback> : null}
-    <Button type="submit" loading={saving}>{existing ? "Guardar cambios" : "Guardar actividad"}</Button>
+    <Button type="submit" loading={saving}>{existing ? "Guardar cambios" : "Crear actividad"}</Button>
     {onExit ? <DiscardChangesModal dirty={JSON.stringify(values) !== JSON.stringify(initial)} saving={saving}
-      message="Si salís ahora, vas a perder los cambios de esta actividad." onDiscard={onExit} /> : null}
+      message="Si salís ahora, vas a perder los cambios de esta actividad." onDiscard={onExit} {...(exitRef ? { exitRef } : {})} /> : null}
     {pending ? createPortal(<div className="participation-conflict-layer"><ParticipationConflictModal conflicts={pending.confirmation.confirmedConflicts} activities={knownActivities}
       timeZone={timeZone} stale={pending.stale} saving={saving}
       onCancel={() => setPending(undefined)} onConfirm={() => { if (!savingRef.current) void send(pending.changes, pending.confirmation); }} /></div>, document.body) : null}

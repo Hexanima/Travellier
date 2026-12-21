@@ -21,7 +21,7 @@ export function TransportDialog({ transport, itinerary, timeZone, onClose, memor
   const heading = useRef<HTMLHeadingElement>(null);
   // Runs after Modal's own effect (it focuses the dialog): the reader lands on the heading.
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  const moment = useMemo(() => new Intl.DateTimeFormat("es-AR", { timeZone, dateStyle: "full", timeStyle: "short", hourCycle: "h23" }), [timeZone]);
+  const moment = useMemo(() => new Intl.DateTimeFormat("es-AR", { timeZone, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), [timeZone]);
   const dayLabel = useMemo(() => new Intl.DateTimeFormat("es-AR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }), []);
   const slices = useMemo(() => transportDaySlices(itinerary, transport.id, timeZone), [itinerary, transport.id, timeZone]);
   const steps = useMemo(() => transportSteps(transport, timeZone), [transport, timeZone]);
@@ -34,8 +34,7 @@ export function TransportDialog({ transport, itinerary, timeZone, onClose, memor
       <h3 ref={heading} tabIndex={-1}>{transportLabels[transport.type]}</h3>
       <p>{transport.departurePlace} → {transport.arrivalPlace}</p>
       <p>Salida: <time dateTime={transport.departureAt}>{moment.format(new Date(transport.departureAt))}</time><br />
-        Llegada: <time dateTime={transport.arrivalAt}>{moment.format(new Date(transport.arrivalAt))}</time><br />
-        <span className="activity-context">Horarios en {timeZone}</span></p>
+        Llegada: <time dateTime={transport.arrivalAt}>{moment.format(new Date(transport.arrivalAt))}</time></p>
       {transport.costPerPerson !== null ? <p data-transport-cost>Costo por persona: {formatTransportCost(transport.costPerPerson, transport.costCurrency)}
         {transport.costCurrency ? null : <><br /><strong role="status">Moneda sin indicar</strong><br />
           <span className="activity-context">Editá el transporte para elegir la moneda.</span></>}</p> : null}
@@ -48,8 +47,9 @@ export function TransportDialog({ transport, itinerary, timeZone, onClose, memor
           {step.note ? <span className="activity-context"> ({step.note})</span> : null}
         </li>)}</ol>
       </section> : null}
-      {slices.length > 0 ? <section aria-labelledby={`transport-days-${transport.id}`}>
-        <h4 id={`transport-days-${transport.id}`}>Por día local</h4>
+      {/* El reparto por días solo agrega algo cuando el traslado cruza la medianoche. */}
+      {slices.length > 1 ? <section aria-labelledby={`transport-days-${transport.id}`}>
+        <h4 id={`transport-days-${transport.id}`}>Día por día</h4>
         <ul className="transport-days">{slices.map((slice) => <li key={slice.date} data-transport-day={slice.date}>
           <strong>{dayLabel.format(new Date(`${slice.date}T00:00:00Z`))}</strong> · {slice.kind}
           {slice.startsAt !== null ? <> · Sale <time dateTime={slice.startsAt}>{formatActivityClock(slice.startsAt, timeZone)}</time></> : null}

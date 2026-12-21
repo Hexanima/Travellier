@@ -14,5 +14,4 @@ export type MembershipNotificationBuilder = (info: MembershipJoinInfo) => TripNo
 
 export interface TripMembershipRepository<TError extends TaggedError = TaggedError> {
   addParticipant: (tripId: ObjectId, userId: ObjectId, notify: MembershipNotificationBuilder) => AsyncResult<boolean, TError>;
-  addPublicParticipant: (tripId: ObjectId, userId: ObjectId, notify: MembershipNotificationBuilder) => AsyncResult<boolean | undefined, TError>;
 }

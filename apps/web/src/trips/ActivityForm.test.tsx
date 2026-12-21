@@ -116,13 +116,13 @@ describe("ActivityForm", () => {
     const { container, create } = await render(undefined, context);
     await field(container, "title", "Llegada"); await field(container, "time", "10:00"); await submit(container);
     expect(create).not.toHaveBeenCalled();
-    const chooseStart = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent === "Usar inicio de franja");
+    const chooseStart = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent === "Usar la primera hora disponible");
     expect(chooseStart).toBeDefined();
     expect(chooseStart!.classList.contains("ui-button--secondary")).toBe(true);
     expect(container.querySelector('button[type="submit"]')!.classList.contains("ui-button--secondary")).toBe(false);
     await act(async () => chooseStart!.click());
-    const exact = container.querySelector<HTMLTimeElement>(`time[datetime="${context.selection.startsAt}"]`);
-    expect(exact?.textContent).toContain("10:00:00,123");
+    // Se guarda el instante exacto, pero la persona solo lee la hora: los milisegundos no le dicen nada.
+    expect(container.textContent).not.toContain(",123");
     expect(container.querySelector('[name="time"]')).toHaveProperty("value", "10:00");
     await submit(container);
     expect(create).toHaveBeenCalledWith(context.tripId, expect.objectContaining({ scheduledAt: context.selection.startsAt }));
@@ -133,7 +133,7 @@ describe("ActivityForm", () => {
     expect(container.querySelector("select")).toBeNull();
     expect(container.textContent).not.toContain("Tipo de actividad");
     expect(container.textContent).not.toContain("Espontánea");
-    expect(container.querySelector('[name="date"]')).toHaveProperty("value", "2026-09-25");
+    expect(container.querySelector('[name="date"]')).toHaveProperty("value", "25/09/2026");
     expect(container.querySelector('[name="time"]')).toHaveProperty("value", "");
     expect(container.textContent).toContain("Hora prevista");
     await field(container, "title", "Almuerzo"); await submit(container);
@@ -155,7 +155,7 @@ describe("ActivityForm", () => {
   });
   it("describes rescheduling within the destination instead of restricting edits to the original band", async () => {
     const { container } = await render(itineraryFixture().activities[0] as ActivityResponse);
-    expect(container.textContent).toContain("Podés reprogramar dentro de las franjas de actividad de este destino.");
+    expect(container.textContent).toContain("Podés moverla a cualquier momento en ");
     expect(container.textContent).not.toContain("Franja disponible:");
   });
   it("preserves unchanged text exactly while editing another field", async () => {
@@ -206,7 +206,7 @@ describe("ActivityForm", () => {
       expect(document.body.textContent).toContain("Paseo por el centro"); expect(document.body.textContent).toContain("Visita al museo");
       await press("Conservar mi participación actual");
       expect(dialogs()).toHaveLength(0); expect(create).toHaveBeenCalledTimes(1); expect(onSaved).not.toHaveBeenCalled();
-      for (const [name, value] of [["title", "Museo"], ["time", "09:00"], ["durationHours", "1"], ["durationMinutes", "30"], ["date", "2026-09-25"]])
+      for (const [name, value] of [["title", "Museo"], ["time", "09:00"], ["durationHours", "1"], ["durationMinutes", "30"], ["date", "25/09/2026"]])
         expect(container.querySelector(`[name="${name}"]`)).toHaveProperty("value", value);
     });
     it("confirming resends the same input with the exact confirmation and publishes the activity with its participation", async () => {

@@ -108,10 +108,19 @@ describe("itinerary activity flows", () => {
     fixture.activities = []; fixture.posts = []; fixture.transports = [];
     const { container, create } = await render(fixture, timeZone);
     await click(container, "Crear actividad"); await field(container, "title", "Apenas llegamos");
-    await click(container, "Usar inicio de franja"); await save(container);
+    await click(container, "Usar la primera hora disponible"); await save(container);
     expect(create).toHaveBeenCalledWith(fixture.tripId, expect.objectContaining({ dayId: fixture.days[0].id, scheduledAt: startsAt }));
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(container.textContent).toContain("Apenas llegamos");
+  });
+  it("closing with the × asks first when there are unsaved changes, and keeps them if the person stays", async () => {
+    const { container, create } = await render();
+    await click(container, "Crear actividad"); await field(container, "title", "A medio escribir"); await click(container, "Cerrar");
+    expect(document.body.textContent).toContain("Si salís ahora, vas a perder los cambios de esta actividad.");
+    expect(container.querySelector('[name="title"]')).toHaveProperty("value", "A medio escribir");
+    const discard = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((item) => item.textContent === "Descartar")!;
+    await act(async () => discard.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull(); expect(create).not.toHaveBeenCalled();
   });
   it("cancels without writing and restores focus to the trigger", async () => {
     const { container, create } = await render(); const trigger = button(container, "Crear actividad"); trigger.focus();
@@ -179,10 +188,10 @@ describe("itinerary activity flows", () => {
     const { container } = await render(fixture);
     expect(row(container, 8).querySelector(".itinerary-item-time")?.textContent).toBe("09:00");
     expect(row(container, 8).textContent).toContain("Hasta 10:30");
-    expect(row(container, 8).textContent).toContain("Duración 1 h 30 min");
+    expect(row(container, 8).textContent).toContain("1 h 30 min");
     expect(row(container, 8).textContent).not.toContain(" del ");
     expect(row(container, 9).querySelector(".itinerary-item-time")?.textContent).toBe("11:00");
-    expect(row(container, 9).textContent).not.toContain("Hasta"); expect(row(container, 9).textContent).not.toContain("Duración");
+    expect(row(container, 9).textContent).not.toContain("Hasta"); expect(row(container, 9).textContent).not.toMatch(/\d h/);
   });
   it("shows the end date when the activity finishes on another local day", async () => {
     const fixture = itineraryFixture() as TripItineraryResponse;
@@ -195,9 +204,9 @@ describe("itinerary activity flows", () => {
     const { container } = await render(fixture);
     await click(container, "Paseo por el centro");
     const dialog = container.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("Hasta 10:30"); expect(dialog.textContent).toContain("Duración: 1 h 30 min");
+    expect(dialog.textContent).toContain("Hasta 10:30"); expect(dialog.textContent).toContain("1 h 30 min");
     await click(container, "Cerrar"); await click(container, "Visita al museo");
-    expect(container.querySelector('[role="dialog"]')!.textContent).not.toContain("Duración");
+    expect(container.querySelector('[role="dialog"]')!.textContent).not.toMatch(/\d h/);
     expect(container.querySelector('[role="dialog"]')!.textContent).not.toContain("Hasta");
   });
   it("does not leave blank lines in the detail time paragraph with or without duration", async () => {
@@ -207,12 +216,11 @@ describe("itinerary activity flows", () => {
     const brCount = () => paragraph().querySelectorAll("br").length;
     const consecutiveBr = () => [...paragraph().querySelectorAll("br")].some((br) => br.nextSibling?.nodeName === "BR");
     await click(container, "Paseo por el centro");
-    expect(brCount()).toBe(3); expect(consecutiveBr()).toBe(false);
-    expect(paragraph().querySelector("time")!.nextSibling?.nodeName).toBe("BR");
-    await click(container, "Cerrar"); await click(container, "Visita al museo");
     expect(brCount()).toBe(1); expect(consecutiveBr()).toBe(false);
     expect(paragraph().querySelector("time")!.nextSibling?.nodeName).toBe("BR");
-    expect(paragraph().querySelector("time")!.nextSibling!.nextSibling).toBe(paragraph().querySelector(".activity-context"));
+    await click(container, "Cerrar"); await click(container, "Visita al museo");
+    expect(brCount()).toBe(0);
+    expect(paragraph().querySelector("time")!.nextSibling).toBeNull();
   });
   it("updates the agenda and the detail after saving a new duration without resending the instant", async () => {
     const { container, update } = await render();
@@ -220,9 +228,9 @@ describe("itinerary activity flows", () => {
     await field(container, "durationHours", "2"); await save(container);
     expect(update).toHaveBeenCalledWith(itineraryFixture().tripId, itineraryId(8), { durationMinutes: 120 });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    expect(row(container, 8).textContent).toContain("Hasta 11:00"); expect(row(container, 8).textContent).toContain("Duración 2 h");
+    expect(row(container, 8).textContent).toContain("Hasta 11:00"); expect(row(container, 8).textContent).toContain("2 h");
     await click(container, "Paseo por el centro");
-    expect(container.querySelector('[role="dialog"]')!.textContent).toContain("Duración: 2 h");
+    expect(container.querySelector('[role="dialog"]')!.textContent).toContain("2 h");
   });
   it("shows saved content even if reloading fails and retries only the GET", async () => {
     const { container, create, getItinerary } = await render();

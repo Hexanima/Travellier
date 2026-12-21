@@ -6,6 +6,7 @@ import { createTripPostApi, type PostInput, type PostResponse } from "./trip-pos
 const tripId = itineraryId(1);
 const post = (n = 5, extra: Record<string, unknown> = {}): PostResponse => ({ id: itineraryId(n), tripId, authorId: itineraryId(20), description: "Texto",
   mapsUrl: null, activityId: null, parentPostId: null, transportId: null, createdAt: "2026-09-25T10:00:00.123Z", ...extra } as PostResponse);
+const emptyCard = { likeCount: 0, commentCount: 0, descendantCount: 0, photoCount: 0, rootActivity: null, cover: null };
 const setup = (body: unknown, status = 200) => {
   const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status }));
   const client = createHttpClient({ baseUrl: "https://api.test", fetch, getAccessToken: async () => "token", onUnauthorized: vi.fn() });
@@ -90,8 +91,47 @@ describe("post HTTP adapter", () => {
   it("lists preserving the received order and requests the trip posts", async () => {
     const values = [post(7), post(5), post(6)];
     const { api, fetch } = setup({ posts: values });
-    expect(await api.list(tripId)).toEqual({ ok: true, value: values });
+    expect(await api.list(tripId)).toEqual({ ok: true, value: values.map((value) => ({ ...value, ...emptyCard })) });
     expect(sent(fetch)).toMatchObject({ url: `https://api.test/trips/${tripId}/posts`, method: "GET" });
+  });
+  describe("card fields of the listing (T155)", () => {
+    const cover = { id: itineraryId(30), order: 1, url: "https://s3.test/get/photo.jpg", expiresAt: "2026-09-25T10:05:00.000Z" };
+    const rootActivity = { id: itineraryId(31), title: "Cena" };
+    const card = (extra: Record<string, unknown> = {}) => post(5, { likeCount: 2, commentCount: 3, descendantCount: 4, photoCount: 5,
+      rootActivity, cover, ...extra });
+    it("reads the counters, the root activity and the cover", async () => {
+      const { api } = setup({ posts: [card()] });
+      expect(await api.list(tripId)).toEqual({ ok: true, value: [{ ...post(), likeCount: 2, commentCount: 3, descendantCount: 4,
+        photoCount: 5, rootActivity, cover }] });
+    });
+    it("reads absent card fields as 0 and null, and keeps ignoring extra fields", async () => {
+      const { api } = setup({ posts: [post(5, { likes: 9, cover: null, rootActivity: null, unknownField: {} })] });
+      expect(await api.list(tripId)).toEqual({ ok: true, value: [{ ...post(), ...emptyCard }] });
+    });
+    it.each([
+      ["a counter that is not an integer", { likeCount: 1.5 }], ["a negative counter", { commentCount: -1 }],
+      ["a counter that is not a number", { descendantCount: "3" }],
+      ["a root activity without title", { rootActivity: { id: rootActivity.id } }],
+      ["a root activity with a malformed id", { rootActivity: { ...rootActivity, id: "x" } }],
+    ])("fails the whole listing with %s instead of inventing a value", async (_name, override) => {
+      const { api } = setup({ posts: [card(override)] });
+      expect(await api.list(tripId)).toEqual({ ok: false, error: { kind: "server" } });
+    });
+    it.each([
+      ["a cover url that is not https", { cover: { ...cover, url: "http://s3.test/get/photo.jpg" } }],
+      ["a cover without url", { cover: { id: cover.id, order: 1, expiresAt: cover.expiresAt } }],
+      ["a cover with a malformed id", { cover: { ...cover, id: "x" } }],
+      ["a cover with a malformed expiry", { cover: { ...cover, expiresAt: "ayer" } }],
+      ["a cover with a negative order", { cover: { ...cover, order: -1 } }],
+      ["a cover that is not an object", { cover: "https://s3.test/get/photo.jpg" }],
+    ])("lists the memory without cover with %s and keeps the rest of the diary", async (_name, override) => {
+      const { api } = setup({ posts: [card(override), { ...card(), id: itineraryId(6) }] });
+      const result = await api.list(tripId);
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.map((item) => [item.id, item.cover, item.likeCount, item.rootActivity]))
+        .toEqual([[itineraryId(5), null, 2, rootActivity], [itineraryId(6), cover, 2, rootActivity]]);
+    });
   });
   it("fails the whole list when an item has no id or createdAt", async () => {
     const broken = { ...post(6) } as Record<string, unknown>; delete broken.createdAt;
@@ -109,7 +149,23 @@ describe("post HTTP adapter", () => {
   });
   it("parses the immediate parent and the direct children, ignoring extra fields", async () => {
     const detail = { post: post(), parent: summary(3, { likes: 4 }), children: [summary(6, { description: null })], rootActivityId: itineraryId(8) };
-    expect(await setup(detail).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: summary(3), children: [summary(6, { description: null })], rootActivityId: itineraryId(8) } });
+    expect(await setup(detail).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail: null },
+      children: [summary(6, { description: null })], rootActivityId: itineraryId(8) } });
+  });
+  it("reads the signed thumbnail of the parent for its minicard", async () => {
+    const thumbnail = { id: itineraryId(30), order: 0, url: "https://s3.test/get/parent.jpg", expiresAt: "2026-09-25T10:05:00.000Z" };
+    const detail = { post: post(), parent: summary(3, { thumbnail }), children: [], rootActivityId: null };
+    expect(await setup(detail).api.get(tripId, itineraryId(5)))
+      .toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail }, children: [], rootActivityId: null } });
+  });
+  it.each([
+    ["a thumbnail url that is not https", { url: "http://s3.test/get/parent.jpg" }], ["a malformed thumbnail id", { id: "x" }],
+    ["a malformed thumbnail expiry", { expiresAt: "ayer" }], ["a negative thumbnail order", { order: -1 }],
+  ])("keeps the parent without its minicard photo with %s", async (_name, override) => {
+    const thumbnail = { id: itineraryId(30), order: 0, url: "https://s3.test/get/parent.jpg", expiresAt: "2026-09-25T10:05:00.000Z", ...override };
+    const detail = { post: post(), parent: summary(3, { thumbnail }), children: [], rootActivityId: null };
+    expect(await setup(detail).api.get(tripId, itineraryId(5)))
+      .toEqual({ ok: true, value: { post: post(), parent: { ...summary(3), thumbnail: null }, children: [], rootActivityId: null } });
   });
   it("treats an absent children as empty and an absent parent as null", async () => {
     expect(await setup({ post: post(), rootActivityId: null }).api.get(tripId, itineraryId(5))).toEqual({ ok: true, value: { post: post(), parent: null, children: [], rootActivityId: null } });

@@ -1,10 +1,10 @@
-import { createTripWithAdmin, type TripExpenseMode, type TripVisibility } from "../../entities/trip.js";
+import { createTripWithAdmin, type TripExpenseMode } from "../../entities/trip.js";
 import { createTripDestination } from "../../entities/trip-destination.js";
 import { TripNotFoundError } from "../../errors/trip-not-found-error.js";
 import { UnauthorizedError } from "../../errors/unauthorized-error.js";
 import { UnknownError } from "../../errors/unknown-error.js";
 import { ValidationError } from "../../errors/validation-error.js";
-import type { TripConfigurationUpdate, TripDetail, TripListItem, TripManagementPort, TripView } from "../../ports/trip-management-port.js";
+import type { TripConfigurationUpdate, TripListItem, TripManagementPort, TripView } from "../../ports/trip-management-port.js";
 import type { TaggedError } from "../../types/error.js";
 import { err, ok } from "../../types/result.js";
 import type { UseCase } from "../../types/usecase.js";
@@ -37,7 +37,6 @@ export interface ListUserTripsPayload {
 }
 
 export interface UpdateTripConfigurationPayload extends GetTripPayload {
-  visibility?: TripVisibility;
   expenseMode?: TripExpenseMode;
 }
 
@@ -85,7 +84,7 @@ export const createTrip: UseCase<CreateTripDependencies, CreateTripPayload, Trip
   },
 };
 
-export const getTrip: UseCase<TripManagementDependencies, GetTripPayload, TripDetail, TaggedError> = {
+export const getTrip: UseCase<TripManagementDependencies, GetTripPayload, TripView, TaggedError> = {
   execute: async ({ trips }, { authenticatedUserId, tripId }) => {
     const result = await trips.findByIdForViewer(tripId, authenticatedUserId);
     if (!result.ok) return result;
@@ -99,11 +98,8 @@ export const listUserTrips: UseCase<TripManagementDependencies, ListUserTripsPay
 
 const validateConfiguration = (payload: UpdateTripConfigurationPayload): ValidationError | undefined => {
   const issues = [];
-  if (payload.visibility === undefined && payload.expenseMode === undefined) {
+  if (payload.expenseMode === undefined) {
     issues.push({ field: "configuration", code: "required", message: "At least one configuration field is required." });
-  }
-  if (payload.visibility !== undefined && payload.visibility !== "private" && payload.visibility !== "public") {
-    issues.push({ field: "visibility", code: "invalid", message: "Trip visibility is invalid." });
   }
   if (payload.expenseMode !== undefined && payload.expenseMode !== "register" && payload.expenseMode !== "balance") {
     issues.push({ field: "expenseMode", code: "invalid", message: "Trip expense mode is invalid." });
@@ -124,7 +120,6 @@ export const updateTripConfiguration: UseCase<TripManagementDependencies, Update
     }
 
     const update: TripConfigurationUpdate = {
-      ...(payload.visibility === undefined ? {} : { visibility: payload.visibility }),
       ...(payload.expenseMode === undefined ? {} : { expenseMode: payload.expenseMode }),
     };
     const result = await trips.updateConfigurationForMember(payload.tripId, payload.authenticatedUserId, update);

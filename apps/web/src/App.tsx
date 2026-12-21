@@ -28,6 +28,8 @@ import { ProfileScreen } from './profile/ProfileScreen.js'
 import { PushNotices } from './push/PushNotices.js'
 import { createPushDeviceApi, type PushDeviceApi } from './push/push-device-api.js'
 import { createPushDeviceService, type PushDeviceService } from './push/push-device-service.js'
+import { BottomNav } from './navigation/BottomNav.js'
+import { hasBottomNav } from './navigation/bottom-nav-places.js'
 import { accountIdFromAccessToken } from './calendar/calendar-account.js'
 import { createCalendarRefStore } from './calendar/calendar-ref-store.js'
 import { createCalendarSyncService, type CalendarSyncService } from './calendar/calendar-sync-service.js'
@@ -36,11 +38,11 @@ import { inheritNoBack } from './trips/post-origin.js'
 import { createTripJourneyApi, type TripJourneyApi } from './trips/trip-journey-api.js'
 import { TripConfigurationScreen } from './trips/TripConfigurationScreen.js'
 import { TripJourneyScreen } from './trips/TripJourneyScreen.js'
+import { createTripLodgingApi, type TripLodgingApi } from './trips/trip-lodging-api.js'
 import { TripItineraryScreen } from './trips/TripItineraryScreen.js'
 import { createTripItineraryApi, type TripItineraryApi } from './trips/trip-itinerary-api.js'
 import { createTripActivityApi, type TripActivityApi } from './trips/trip-activity-api.js'
 import { createTripParticipationApi, type TripParticipationApi } from './trips/trip-participation-api.js'
-import { PublicTripConfirmationScreen, TripExploreScreen } from './trips/TripExploreScreen.js'
 import { TripJoinScreen } from './trips/TripJoinScreen.js'
 import { TripMembersScreen } from './trips/TripMembersScreen.js'
 import { CreateTripScreen, TripsListScreen } from './trips/TripScreens.js'
@@ -72,6 +74,7 @@ type AppProps = {
   nativeApp?: NativeAppUrlApi
   trips?: Partial<TripInvitationApi & TripManagementApi>
   journey?: Partial<TripJourneyApi>
+  lodgings?: TripLodgingApi
   members?: Partial<TripMembersApi>
   itinerary?: Partial<TripItineraryApi>
   activities?: Partial<TripActivityApi>
@@ -125,7 +128,7 @@ const isHttpApiBaseUrl = (value: string | undefined): value is string => {
   }
 }
 
-function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStorage, nativeApp, trips, journey, members, itinerary, activities, participations, posts, comments, likes, balance, photos, gallery, devicePhotos, push, pushDevices, notifications, noticePort, externalLink, calendarSync, lifecycle, backButton }: AppProps) {
+function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStorage, nativeApp, trips, journey, lodgings, members, itinerary, activities, participations, posts, comments, likes, balance, photos, gallery, devicePhotos, push, pushDevices, notifications, noticePort, externalLink, calendarSync, lifecycle, backButton }: AppProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const latestLocation = useRef(location)
@@ -140,6 +143,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   const defaultAuth = useRef<AuthApi | undefined>(undefined)
   const defaultTrips = useRef<(TripInvitationApi & TripManagementApi) | undefined>(undefined)
   const defaultJourney = useRef<TripJourneyApi | undefined>(undefined)
+  const defaultLodgings = useRef<TripLodgingApi | undefined>(undefined)
   const defaultMembers = useRef<TripMembersApi | undefined>(undefined)
   const defaultItinerary = useRef<TripItineraryApi | undefined>(undefined)
   const defaultActivities = useRef<TripActivityApi | undefined>(undefined)
@@ -196,6 +200,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     defaultAuth.current = createAuthApi(client)
     defaultTrips.current = { ...createTripInvitationApi(client), ...createTripManagementApi(client) }
     defaultJourney.current = createTripJourneyApi(client)
+    defaultLodgings.current = createTripLodgingApi(client)
     defaultMembers.current = createTripMembersApi(client)
     defaultItinerary.current = createTripItineraryApi(client)
     defaultActivities.current = createTripActivityApi(client)
@@ -278,6 +283,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     update: activePosts?.update ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     remove: activePosts?.remove ?? (async () => ({ ok: false, error: { kind: 'server' } })),
   }), [activePosts])
+  // Las fotos publicadas del detalle del recuerdo: sin `listForPost` la pantalla no muestra la sección.
+  const memoryPhotos = useMemo(() => activePhotos?.listForPost ? { listForPost: activePhotos.listForPost } : undefined, [activePhotos])
   // Native only: the web build keeps the Blob download. Stable reference; building the sharer calls no plugin.
   const icsExport = useMemo(() => Capacitor.isNativePlatform() ? { download: createCapacitorIcsSharer().save } : undefined, [])
   const linkPort = useMemo(() => externalLink ?? createCapacitorCapabilities().externalLink, [externalLink])
@@ -300,6 +307,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   const tripParticipations = useMemo<TripParticipationApi | undefined>(() => activeParticipations ? ({
     get: activeParticipations.get ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     set: activeParticipations.set ?? (async () => ({ ok: false, error: { kind: 'server' } })),
+    ...(activeParticipations.attendance ? { attendance: activeParticipations.attendance } : {}),
   }) : undefined, [activeParticipations])
   const tripActivities = useMemo<TripActivityApi>(() => ({
     create: activeActivities?.create ?? (async () => ({ ok: false, error: { kind: 'server' } })),
@@ -312,8 +320,6 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
   }), [activeItinerary])
   const tripManagement = useMemo<TripManagementApi>(() => ({
     list: activeTrips?.list ?? (async () => ({ ok: false, error: { kind: 'server' } })),
-    listPublic: activeTrips?.listPublic ?? (async () => ({ ok: false, error: { kind: 'server' } })),
-    joinPublic: activeTrips?.joinPublic ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     create: activeTrips?.create ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     get: activeTrips?.get ?? (async () => ({ ok: false, error: { kind: 'server' } })),
     deleteTrip: activeTrips?.deleteTrip ?? (async () => ({ ok: false, error: { kind: 'server' } })),
@@ -442,6 +448,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
     navigate(invitationDestination(latestLocation.current.state) ?? '/trips', { replace: true, ...inheritNoBack(latestLocation.current) })
   }
 
+  // Los avisos traen solo ids: los nombres salen de lo que esta persona ya puede leer de cada viaje.
+  const noticeSources = useMemo(() => ({ trips: tripManagement, members: tripMembers, itinerary: tripItinerary }), [tripManagement, tripMembers, tripItinerary])
   const onLocalLogout = async () => {
     sessionRevision.current += 1
     opener.current?.discard()
@@ -476,7 +484,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/invite/:code" element={<InviteRoute sessionReady={sessionReady} hasSession={hasSession} trips={activeTrips} push={activePush} />} />
         <Route path="/trips" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripsListScreen trips={tripManagement} onLocalLogout={onLocalLogout} />
+            <TripsListScreen trips={tripManagement} />
           </TripRoute>
         } />
         <Route path="/trips/new" element={
@@ -489,16 +497,6 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
             <TripJoinScreen />
           </TripRoute>
         } />
-        <Route path="/trips/explore" element={
-          <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripExploreScreen trips={tripManagement} />
-          </TripRoute>
-        } />
-        <Route path="/trips/explore/:tripId" element={
-          <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <PublicTripConfirmationScreen trips={tripManagement} />
-          </TripRoute>
-        } />
         <Route path="/trips/:tripId/config" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
             <TripConfigurationScreen trips={tripManagement} members={tripMembers} />
@@ -506,7 +504,7 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         } />
         <Route path="/trips/:tripId/journey" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <TripJourneyScreen trips={tripManagement} journey={tripJourney} itinerary={tripItinerary} />
+            <TripJourneyScreen trips={tripManagement} journey={tripJourney} lodgings={lodgings ?? defaultLodgings.current} members={tripMembers} />
           </TripRoute>
         } />
         <Route element={
@@ -518,12 +516,12 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/trips/:tripId/itinerary" element={
           <TripItineraryScreen itinerary={tripItinerary} activities={tripActivities} participations={tripParticipations} members={tripMembers} trips={tripManagement} calendarSync={activeCalendarSync} icsExport={icsExport} />
         } />
-        <Route path="/trips/:tripId/balance" element={<TripBalanceScreen balance={tripBalance} posts={tripPosts} members={tripMembers} />} />
+        <Route path="/trips/:tripId/balance" element={<TripBalanceScreen balance={tripBalance} posts={tripPosts} members={tripMembers} itinerary={tripItinerary} />} />
         <Route path="/trips/:tripId/memories" element={<MemoriesLayout />}>
           <Route index element={<TripMemoriesScreen posts={tripPosts} members={tripMembers} />} />
           <Route path="new" element={<PostComposer posts={tripPosts} itinerary={tripItinerary} photos={photoDeps} members={tripMembers} />} />
           <Route path="photos" element={<TripPhotosScreen members={tripMembers} />} />
-          <Route path=":postId" element={<PostDetailScreen posts={tripPosts} members={tripMembers} comments={tripComments} likes={tripLikes} />} />
+          <Route path=":postId" element={<PostDetailScreen posts={tripPosts} members={tripMembers} comments={tripComments} likes={tripLikes} photos={memoryPhotos} />} />
           <Route path=":postId/edit" element={<PostComposer posts={tripPosts} itinerary={tripItinerary} photos={photoDeps} members={tripMembers} />} />
           <Route path="new/link" element={<PostLinkPicker posts={tripPosts} itinerary={tripItinerary} spontaneousActivity />} />
           <Route path="new/activity" element={<SpontaneousActivityForm itinerary={tripItinerary} />} />
@@ -537,14 +535,14 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         </Route>
         <Route path="/notifications" element={
           <TripRoute sessionReady={sessionReady} hasSession={hasSession}>
-            <NotificationsScreen notifications={tripNotifications} refreshSignal={noticeSignal} />
+            <NotificationsScreen notifications={tripNotifications} refreshSignal={noticeSignal} sources={noticeSources} />
           </TripRoute>
         } />
         <Route path="/profile" element={
           !sessionReady
             ? <main className="app-shell"><LoadingState label="Restaurando sesión…" /></main>
             : hasSession
-              ? <ProfileScreen auth={activeAuth} push={activePush} />
+              ? <ProfileScreen auth={activeAuth} push={activePush} onLocalLogout={onLocalLogout} />
               : <LoginRedirect />
         } />
         {/* Links without a screen of their own (`/verify`, anything unknown): there is no public web, so they land on Mis viajes or on the login. */}
@@ -552,6 +550,8 @@ function App({ auth, apiBaseUrl = import.meta.env.VITE_API_BASE_URL, sessionStor
         <Route path="/verify/*" element={<NoScreen sessionReady={sessionReady} hasSession={hasSession} />} />
         <Route path="*" element={<NoScreen sessionReady={sessionReady} hasSession={hasSession} />} />
       </Routes>
+      {sessionReady && hasSession && hasBottomNav(location.pathname)
+        ? <BottomNav key={noticeSignal} notifications={tripNotifications} account={accountIdFromAccessToken(session.current?.accessToken) ?? undefined} /> : null}
       </BackNavigationProvider>
       </ExternalLinkContext.Provider>
     </>

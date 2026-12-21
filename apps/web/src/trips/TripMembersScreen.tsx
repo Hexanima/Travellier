@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, List, ListItem, LoadingState, Modal, SelectField } from "../components/index.js";
+import { Avatar, Button, Feedback, List, ListItem, LoadingState, Modal, SelectField, Icon } from "../components/index.js";
 import { displayName } from "../profile/display-name.js";
 import { canDeleteTrip, canLeaveDirectly, memberActions } from "./member-permissions.js";
 import { inheritNoBack, noticesOrigin, originLabel, readOrigin } from "./post-origin.js";
-import type { MemberTripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
+import type { TripDetail, TripFailure, TripManagementApi } from "./trip-management-api.js";
 import type { TripMemberList, TripMemberRole, TripMemberSummary, TripMembersApi } from "./trip-members-api.js";
 import { useInTripShell } from "./trip-state.js";
 import { useRefreshGuard, useTripRefreshLoader } from "./trip-refresh.js";
@@ -71,7 +71,7 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
   const sub = inShell ? 3 : 2;
   const navigate = useNavigate();
   const location = useLocation();
-  const [trip, setTrip] = useState<MemberTripDetail>();
+  const [trip, setTrip] = useState<TripDetail>();
   const [memberList, setMemberList] = useState<TripMemberList>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<"not-found" | "other">();
@@ -100,8 +100,8 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
     setMemberList(undefined);
     try {
       const detail = await trips.get(tripId);
-      if (!detail.ok || detail.value.kind !== "member") {
-        setLoadError(detail.ok || detail.error.kind === "not-found" ? "not-found" : "other");
+      if (!detail.ok) {
+        setLoadError(detail.error.kind === "not-found" ? "not-found" : "other");
         if (!detail.ok) setLoadFailure(detail.error);
         return;
       }
@@ -142,7 +142,6 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
       const detail = await trips.get(tripId);
       if (stale()) return { status: "error" };
       if (!detail.ok) return failure(detail.error.kind);
-      if (detail.value.kind !== "member") return { status: "gone" };
       const listing = await members.list(tripId);
       if (stale()) return { status: "error" };
       if (!listing.ok) return failure(listing.error.kind);
@@ -321,7 +320,7 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
     manage: `Gestionar a ${name}`, role: "Cambiar rol", expel: "Expulsar participante", transfer: "Transferir titularidad",
     leave: "Salir del viaje", "owner-leave": "Salir del viaje", delete: "Eliminar viaje",
   };
-  const cancel = <Button onClick={() => setDialog(undefined)}>Cancelar</Button>;
+  const cancel = <Button variant="secondary" onClick={() => setDialog(undefined)}>Cancelar</Button>;
 
   const dialogBody = () => {
     if (!dialog) return null;
@@ -332,10 +331,10 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
             <p>{name} · {target ? roleLabel(target, ownerId) : ""}</p>
             <div className="trip-members-actions">
               {actions?.canSetRole && target
-                ? <Button onClick={() => open({ kind: "role", userId: target.userId, role: target.role === "admin" ? "participant" : "admin" })}>{target.role === "admin" ? "Quitar admin" : "Hacer admin"}</Button>
+                ? <Button variant="secondary" onClick={() => open({ kind: "role", userId: target.userId, role: target.role === "admin" ? "participant" : "admin" })}>{target.role === "admin" ? "Quitar admin" : "Hacer admin"}</Button>
                 : null}
-              {actions?.canTransfer && target ? <Button onClick={() => open({ kind: "transfer", userId: target.userId })}>Transferir titularidad</Button> : null}
-              {actions?.canExpel && target ? <Button error onClick={() => open({ kind: "expel", userId: target.userId })}>Expulsar</Button> : null}
+              {actions?.canTransfer && target ? <Button variant="secondary" onClick={() => open({ kind: "transfer", userId: target.userId })}>Transferir titularidad</Button> : null}
+              {actions?.canExpel && target ? <Button variant="secondary" error onClick={() => open({ kind: "expel", userId: target.userId })}>Expulsar</Button> : null}
               {cancel}
             </div>
           </>
@@ -397,7 +396,7 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
             <div className="trip-members-actions">
               {cancel}
               {transferCandidates.length > 0 ? <Button onClick={() => open({ kind: "transfer", userId: "" })}>Transferir titularidad</Button> : null}
-              <Button error onClick={() => open({ kind: "delete" })}>Eliminar viaje</Button>
+              <Button variant="secondary" error onClick={() => open({ kind: "delete" })}>Eliminar viaje</Button>
             </div>
           </>
         );
@@ -417,7 +416,7 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
 
   const body = (
     <>
-        {inShell ? <h2 id="trip-members-title">Miembros e invitación</h2> : <h1 id="trip-members-title">Miembros e invitación</h1>}
+        {inShell ? <h2 id="trip-members-title" className="ui-visually-hidden">Miembros e invitación</h2> : <h1 id="trip-members-title">Miembros e invitación</h1>}
         {loading ? <LoadingState label="Cargando miembros…" /> : null}
         {!loading && loadError ? (
           <div className="trips-state">
@@ -427,13 +426,13 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
         ) : null}
         {!loading && !loadError && trip && memberList ? (
           <>
-            <p className="trip-config-name">{trip.name} · {trip.primaryDestination.name}</p>
+            {inShell ? null : <p className="trip-config-name">{trip.name} · {trip.primaryDestination.name}</p>}
             <section className="trip-members-section" aria-labelledby="trip-invite-title">
               <Heading level={sub} id="trip-invite-title">Invitar al viaje</Heading>
               <p>Compartí el código o el enlace con quienes querés sumar.</p>
               <p className="trip-invite-code"><strong>{trip.inviteCode}</strong></p>
               <div className="trip-members-actions">
-                <Button onClick={() => void copy(trip.inviteCode, "Código copiado.")}>Copiar código</Button>
+                <Button variant="secondary" onClick={() => void copy(trip.inviteCode, "Código copiado.")}>Copiar código</Button>
                 <Button onClick={() => void shareLink()} disabled={!url}>Compartir enlace</Button>
               </div>
               {url ? <p className="trip-invite-url">{url}</p> : <Feedback variant="error">No hay una URL de API válida para compartir.</Feedback>}
@@ -444,7 +443,8 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
               <List aria-label="Integrantes del viaje">
                 {memberList.members.map((member) => (
                   <ListItem key={member.id} className="trip-member-item">
-                    <span>{displayName(member.name)}{member.userId === memberList.currentUserId ? " (vos)" : ""}</span>
+                    <Avatar name={member.name ?? ""} />
+                    <span className="trip-member-name">{displayName(member.name)}{member.userId === memberList.currentUserId ? " (vos)" : ""}</span>
                     <span className={member.userId === ownerId ? "trip-member-role role-badge role-badge--owner" : "trip-member-role role-badge"}>{roleLabel(member, ownerId)}</span>
                     {memberActions(actor, member, ownerId).canManage ? (
                       <Button variant="secondary" disabled={busy} data-member-action="manage" aria-label={`Gestionar a ${displayName(member.name)}`}
@@ -459,13 +459,13 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
               <p>{canLeaveDirectly(actor, ownerId)
                 ? "Perdés el acceso al viaje. Tus registros se conservan como de un ex integrante."
                 : "Como titular, para salir primero transferí la titularidad o eliminá el viaje."}</p>
-              <Button error disabled={busy} onClick={() => open(canLeaveDirectly(actor, ownerId) ? { kind: "leave" } : { kind: "owner-leave" })}>Salir del viaje</Button>
+              <Button variant="secondary" error disabled={busy} onClick={() => open(canLeaveDirectly(actor, ownerId) ? { kind: "leave" } : { kind: "owner-leave" })}>Salir del viaje</Button>
             </section>
             {mayDelete ? (
               <section className="trip-members-section trip-members-admin" aria-labelledby="trip-member-delete-title">
                 <Heading level={sub} id="trip-member-delete-title">Eliminar viaje</Heading>
                 <p>Elimina el grupo para todos sus integrantes y borra sus registros asociados. Esta acción no se puede deshacer.</p>
-                <Button error disabled={busy} onClick={() => open({ kind: "delete" })}>Eliminar viaje</Button>
+                <Button variant="secondary" error disabled={busy} onClick={() => open({ kind: "delete" })}>Eliminar viaje</Button>
               </section>
             ) : null}
           </>
@@ -483,8 +483,8 @@ export function TripMembersScreen({ trips, members, apiBaseUrl, sharing }: {
       <section className="trips-panel" aria-labelledby="trip-members-title">
         {/* Opened from the notices center (member.joined): the way back is that center. */}
         {readOrigin(location.state, tripId ?? "").label === "avisos"
-          ? <Link className="trips-back" to={noticesOrigin.path}>{originLabel("avisos")}</Link>
-          : <Link className="trips-back" to="/trips">Volver a mis viajes</Link>}
+          ? <Link className="trips-back" to={noticesOrigin.path}><Icon name="back" />{originLabel("avisos")}</Link>
+          : <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>}
         {body}
       </section>
     </main>

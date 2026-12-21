@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId } from "mongodb";
 import { processStorageDeletionJobs } from "app-domain";
-import { childPostsQuery } from "../adapters/mongodb/trip-post-repository.js";
+import { childPostsQuery, createMongoTripPostRepository } from "../adapters/mongodb/trip-post-repository.js";
 import { createMongoPhotoLinkRepository } from "../adapters/mongodb/photo-link-repository.js";
 import { createMongoStorageDeletionJobRepository } from "../adapters/mongodb/storage-deletion-job-repository.js";
 import { FakeCleanupStorage } from "../../test/fake-cleanup-storage.js";
@@ -126,7 +126,9 @@ describe("post persistence and transactions", () => {
   it("GET uses a snapshot without changing Trip revision or content", async () => {
     const { post } = await create(); const before = await f.snapshot();
     expect(await f.api.getPost!({ ...f.context(), postId: post.id })).toEqual({ ok: true, value: post });
-    expect(await f.api.listPosts!(f.context())).toEqual({ ok: true, value: [post] });
+    // The listing answers the card of the memory: the post with its counters and an empty cover (no storage in this suite).
+    expect(await f.api.listPosts!(f.context())).toEqual({ ok: true, value: [{ ...post, likeCount: 0, commentCount: 0,
+      descendantCount: 0, photoCount: 0, rootActivity: null, cover: null }] });
     expect(await f.snapshot()).toEqual(before);
   });
 
@@ -186,7 +188,8 @@ describe("post persistence and transactions", () => {
     const { post: d } = await create({ parentPostId: a.id, description: "D" });
     for (const post of [root, a, b, d]) {
       for (const name of ["postPhotos", "postExpenses"])
-        await f.db.collection(name).insertOne({ tripId: f.trip, postId: new ObjectId(post.id), value: post.id, s3Key: post.id, order: 1 });
+        await f.db.collection(name).insertOne({ tripId: f.trip, postId: new ObjectId(post.id), value: post.id, s3Key: post.id, order: 1,
+          uploaderId: f.actor, uploadedAt: new Date("2026-10-04T12:00:00.000Z") });
     }
     const before = await f.db.collection("posts").find({ tripId: f.trip }).sort({ _id: 1 }).toArray();
     const projected = await f.api.getPostChain!({ ...f.context(), postId: b.id });
@@ -297,6 +300,72 @@ describe("post persistence and transactions", () => {
     const plan = await f.db.collection("posts").find({ tripId: f.trip }).sort({ createdAt: -1 }).explain("queryPlanner");
     expect(JSON.stringify(plan.queryPlanner.winningPlan)).toContain("tripId_createdAt_desc");
     expect(JSON.stringify(plan.queryPlanner.winningPlan)).not.toMatch(/COLLSCAN|"SORT"/);
+  });
+
+  describe("counters of the diary cards (T155)", () => {
+    const counts = async (ids: ObjectId[]) => {
+      const repository = createMongoTripPostRepository(f.db);
+      const read = await repository.withReadSnapshot(domainId(f.trip), async (scope) => {
+        const likes = await scope.countPostLikesByPosts(ids.map(domainId));
+        if (!likes.ok) return likes;
+        const comments = await scope.countCommentsByPosts(ids.map(domainId));
+        return comments.ok ? { ok: true as const, value: { likes: likes.value, comments: comments.value } } : comments;
+      });
+      if (!read.ok) throw read.error;
+      const asRecord = (rows: { postId: string; count: number }[]) => Object.fromEntries(rows.map(({ postId, count }) => [postId, count]));
+      return { likes: asRecord(read.value.likes), comments: asRecord(read.value.comments) };
+    };
+    const seedPost = async (tripId = f.trip) => {
+      const _id = new ObjectId();
+      await f.db.collection("posts").insertOne({ _id, tripId, authorId: f.actor, description: "Recuerdo", mapsUrl: null,
+        activityId: null, parentPostId: null, transportId: null, createdAt: new Date("2026-10-04T12:00:00.000Z") });
+      return _id;
+    };
+    const like = (postId: ObjectId, userId: ObjectId, tripId = f.trip) =>
+      f.db.collection("postLikes").insertOne({ _id: new ObjectId(), tripId, postId, userId, createdAt: new Date() });
+    const comment = async (postId: ObjectId, tripId = f.trip) => {
+      const _id = new ObjectId();
+      await f.db.collection("comments").insertOne({ _id, tripId, postId, authorId: f.actor, text: "Hola", createdAt: new Date() });
+      return _id;
+    };
+
+    it("groups likes and comments by post, isolating other Trips and leaving a post without engagement out", async () => {
+      const [first, second, quiet] = [await seedPost(), await seedPost(), await seedPost()];
+      const otherTrip = new ObjectId(), foreign = await seedPost(otherTrip);
+      await like(first, f.actor); await like(first, new ObjectId()); await like(second, f.actor);
+      await like(foreign, f.actor, otherTrip);
+      // Same post id as this Trip's but recorded under another Trip: it must not be counted here.
+      await like(first, new ObjectId(), otherTrip);
+      await comment(first); await comment(first); await comment(second);
+      await comment(foreign, otherTrip);
+      expect(await counts([first, second, quiet, foreign])).toEqual({
+        likes: { [first.toHexString()]: 2, [second.toHexString()]: 1 },
+        comments: { [first.toHexString()]: 2, [second.toHexString()]: 1 } });
+    });
+
+    it("runs both $in aggregations through postLikes.postId_userId_unique and comments.postId_createdAt", async () => {
+      const [first, second] = [await seedPost(), await seedPost()];
+      await like(first, f.actor); await like(second, new ObjectId()); await comment(first); await comment(second);
+      // The same $match/$group the repository builds for the counters of the cards.
+      const pipeline = [{ $match: { tripId: f.trip, postId: { $in: [first, second] } } }, { $group: { _id: "$postId", count: { $sum: 1 } } }];
+      const planOf = async (name: "postLikes" | "comments") =>
+        JSON.stringify(await f.db.collection(name).aggregate(pipeline).explain("queryPlanner"));
+      const likePlan = await planOf("postLikes"), commentPlan = await planOf("comments");
+      expect(likePlan).toContain('"indexName":"postId_userId_unique"');
+      expect(likePlan).not.toContain("COLLSCAN");
+      expect(commentPlan).toContain('"indexName":"postId_createdAt"');
+      expect(commentPlan).not.toContain("COLLSCAN");
+    });
+
+    it("keeps counting the like of a former member and never counts likes of comments", async () => {
+      const post = await seedPost(), gone = new ObjectId();
+      await f.db.collection("tripMembers").insertOne({ tripId: f.trip, userId: gone, role: "participant", joinedAt: new Date() });
+      await like(post, gone);
+      const commentId = await comment(post);
+      await f.db.collection("commentLikes").insertOne({ _id: new ObjectId(), tripId: f.trip, commentId, userId: gone, createdAt: new Date() });
+      await f.db.collection("tripMembers").deleteOne({ tripId: f.trip, userId: gone });
+      expect(await counts([post])).toEqual({ likes: { [post.toHexString()]: 1 }, comments: { [post.toHexString()]: 1 } });
+    });
   });
 
   describe("author's plan on joint creation (T58)", () => {

@@ -1,5 +1,6 @@
 import { validateUrbanTransportSteps } from "app-domain";
 import type { JourneyTransport, TransportCurrency, TransportDirection, TransportInput, TransportType, UrbanTransportStep } from "./trip-journey-api.js";
+import { dateProblem, splitDateTime, timeProblem } from "../components/date-text.js";
 import { MAX_AMOUNT_TEXT } from "./amount-limits.js";
 import { amountText, parseAmount, type AmountError } from "./expense-draft.js";
 import { currentTimeZone, localStepInstant, parseLocalDateTime, toLocalDateTime } from "./transport-local-time.js";
@@ -67,6 +68,13 @@ export const formValuesFromTransport = (transport: JourneyTransport, timeZone = 
   legacyTimesConfirmed: false,
 });
 
+/** What to say when a date and time give no instant: the half that is wrong, or the clock change that skips that hour. */
+const dateTimeProblem = (value: string): string => {
+  const { date, time } = splitDateTime(value);
+  if (!date && !time) return "Ingresá la fecha y la hora.";
+  return dateProblem(date) ?? timeProblem(time) ?? "Esa hora no existe ese día por el cambio de horario. Elegí otra.";
+};
+
 const resolveDateTime = (value: string, timeZone: string, original?: string, edited = false) => {
   if (original && !edited && value === toLocalDateTime(original, timeZone)) return { date: new Date(original), iso: original };
   const date = parseLocalDateTime(value, timeZone);
@@ -88,8 +96,8 @@ export const prepareTransportInput = (values: TransportFormValues, direction: Tr
   const arrival = resolveDateTime(values.arrivalAt, timeZone, original?.arrivalAt, values.editedDates?.arrivalAt);
   const departureAt = departure?.date;
   const arrivalAt = arrival?.date;
-  if (!departureAt) errors.departureAt = "Ingresá una fecha y hora de salida válidas.";
-  if (!arrivalAt) errors.arrivalAt = "Ingresá una fecha y hora de llegada válidas.";
+  if (!departureAt) errors.departureAt = dateTimeProblem(values.departureAt);
+  if (!arrivalAt) errors.arrivalAt = dateTimeProblem(values.arrivalAt);
   if (departureAt && arrivalAt && arrivalAt.getTime() < departureAt.getTime()) {
     errors.arrivalAt = "La llegada no puede ser anterior a la salida.";
   }
@@ -143,7 +151,7 @@ export const prepareTransportInput = (values: TransportFormValues, direction: Tr
       }
       let stepAt = new Date(Number.NaN);
       if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(next.estimatedTime)) {
-        errors[`details.steps[${index}].estimatedTime`] = "Ingresá una hora válida (HH:mm).";
+        errors[`details.steps[${index}].estimatedTime`] = timeProblem(next.estimatedTime)!;
       } else if (previousAt && arrivalAt && departureAt && arrivalAt >= departureAt) {
         const [hours, minutes] = next.estimatedTime.split(":").map(Number);
         if (step.estimatedAt && toLocalDateTime(step.estimatedAt, timeZone).slice(-5) === next.estimatedTime) {

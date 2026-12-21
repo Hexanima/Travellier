@@ -124,29 +124,6 @@ describe("Trip management routes", () => {
     expect(response.body).not.toContain("startAt");
   });
 
-  it("lists public trip previews for an authenticated user", async () => {
-    const preview = { id: tripId, name: "Patagonia", description: null, visibility: "public", primaryDestination: { name: "Bariloche" } };
-    const listPublic = vi.fn().mockResolvedValue(ok([preview]));
-    const dependencies = { trips: { listPublic } } as never;
-    expect((await handleApiRequest({ method: "GET", url: "/trips/public" }, dependencies)).statusCode).toBe(401);
-    const response = await handleApiRequest({ method: "GET", url: "/trips/public", authenticatedUserId: actorId as never }, dependencies);
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ trips: [preview] });
-    expect(listPublic).toHaveBeenCalledWith({ authenticatedUserId: actorId });
-  });
-
-  it("joins a public trip using the JWT user and path ID", async () => {
-    const joinPublic = vi.fn().mockResolvedValue(ok({ tripId, joined: true }));
-    const dependencies = { trips: { joinPublic } } as never;
-    const request = { method: "POST", url: `/trips/${tripId}/join`, body: { authenticatedUserId: "spoofed" } };
-    expect((await handleApiRequest(request, dependencies)).statusCode).toBe(401);
-    const response = await handleApiRequest({ ...request, authenticatedUserId: actorId as never }, dependencies);
-    expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ tripId, joined: true });
-    expect(joinPublic).toHaveBeenCalledWith({ authenticatedUserId: actorId, tripId });
-    expect((await handleApiRequest({ method: "POST", url: "/trips/not-an-id/join", authenticatedUserId: actorId as never }, dependencies)).statusCode).toBe(400);
-  });
-
   it("returns 404 for a private stranger's trip without exposing its data", async () => {
     const get = vi.fn().mockResolvedValue({ ok: false, error: new TripNotFoundError() });
     const response = await handleApiRequest({ method: "GET", url: `/trips/${tripId}`, authenticatedUserId: actorId as never }, { trips: { get } } as never);
@@ -156,7 +133,7 @@ describe("Trip management routes", () => {
   });
 
   it("updates only configuration for the authenticated member", async () => {
-    const updateConfiguration = vi.fn().mockResolvedValue(ok({ ...trip, visibility: "public" }));
+    const updateConfiguration = vi.fn().mockResolvedValue(ok(trip));
     const request = {
       method: "PATCH", url: `/trips/${tripId}/config`,
       body: JSON.stringify({ visibility: "public", votingEnabled: true, expenseMode: "balance", createdBy: "other" }),
@@ -165,8 +142,8 @@ describe("Trip management routes", () => {
     expect((await handleApiRequest(request, dependencies)).statusCode).toBe(401);
     const response = await handleApiRequest({ ...request, authenticatedUserId: actorId as never }, dependencies);
     expect(response.statusCode).toBe(200);
-    expect(updateConfiguration).toHaveBeenCalledWith({ authenticatedUserId: actorId, tripId, visibility: "public", expenseMode: "balance" });
-    expect(JSON.parse(response.body)).toEqual({ trip: { ...trip, visibility: "public" } });
+    expect(updateConfiguration).toHaveBeenCalledWith({ authenticatedUserId: actorId, tripId, expenseMode: "balance" });
+    expect(JSON.parse(response.body)).toEqual({ trip });
   });
 
   it("answers 403 Forbidden when the use case rejects a non-admin expense mode change", async () => {
@@ -183,7 +160,7 @@ describe("Trip management routes", () => {
     const dependencies = { trips: { create, updateConfiguration, get } } as never;
     expect((await handleApiRequest({ method: "PATCH", url: `/trips/${tripId}/config`, authenticatedUserId: actorId as never, body: { votingEnabled: true } }, dependencies)).statusCode).toBe(400);
     expect((await handleApiRequest({ method: "POST", url: "/trips", authenticatedUserId: actorId as never, body: { name: "Patagonia" } }, dependencies)).statusCode).toBe(400);
-    expect((await handleApiRequest({ method: "PATCH", url: `/trips/${tripId}/config`, authenticatedUserId: actorId as never, body: { visibility: 1 } }, dependencies)).statusCode).toBe(400);
+    expect((await handleApiRequest({ method: "PATCH", url: `/trips/${tripId}/config`, authenticatedUserId: actorId as never, body: { visibility: "public" } }, dependencies)).statusCode).toBe(400);
     expect((await handleApiRequest({ method: "GET", url: "/trips/not-an-id", authenticatedUserId: actorId as never }, dependencies)).statusCode).toBe(400);
     expect(create).not.toHaveBeenCalled();
     expect(updateConfiguration).not.toHaveBeenCalled();

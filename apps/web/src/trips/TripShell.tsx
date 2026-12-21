@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, PullToRefresh, Tabs, type TabItem } from "../components/index.js";
+import { Button, Icon, PullToRefresh, Tabs, type TabItem } from "../components/index.js";
 import { useHasTripRefresh, useRefreshNow } from "./trip-refresh.js";
 import { ShellFrame } from "./trip-context.js";
 import { useTripName } from "./trip-state.js";
@@ -9,7 +9,7 @@ import { rootTabOf, tabPath, type DiaryPanel, type TripTab } from "./trip-tabs.j
 import "./itinerary.css";
 
 const tabs: readonly TabItem[] = [{ id: "itinerary", label: "Itinerario" }, { id: "diary", label: "Diario" }, { id: "group", label: "Grupo" }];
-const panels: readonly TabItem[] = [{ id: "posts", label: "Posts" }, { id: "photos", label: "Fotos" }];
+const panels: readonly TabItem[] = [{ id: "posts", label: "Recuerdos" }, { id: "photos", label: "Fotos" }];
 
 /**
  * Frame of the Trip: on the root screen of a tab it provides `<main>`, the way back, the Trip name and the tabs (Posts/Fotos inside the diary);
@@ -40,15 +40,15 @@ export function TripShell() {
   return <main className="app-shell trips-shell itinerary-shell trip-shell">
     <div className="trips-panel">
       {/* Opened from the notices center (the origin travels in the entry state): the way back is that center, never another Trip. */}
-      {fromNotices ? <Link className="trips-back" to={noticesOrigin.path}>{originLabel("avisos")}</Link> : <Link className="trips-back" to="/trips">Volver a mis viajes</Link>}
       <header className="trip-shell-header">
-        <h1>{name || "Viaje"}</h1>
-        {/* Las acciones viven en su propia fila: el nombre del viaje es el contenido principal de la cabecera y conserva el ancho completo (nombres largos o de una sola palabra). */}
+        {/* Volver y las acciones comparten una fila; el nombre del viaje conserva el ancho completo en la suya (nombres largos o de una sola palabra). */}
         <div className="trip-shell-actions">
-          {hasRefresh ? <Button className="trip-shell-refresh" onClick={() => { void refreshNow(); }}>Actualizar</Button> : null}
+          {fromNotices ? <Link className="trips-back" to={noticesOrigin.path}><Icon name="back" />{originLabel("avisos")}</Link> : <Link className="trips-back" to="/trips"><Icon name="back" />Volver a mis viajes</Link>}
+          {hasRefresh ? <Button variant="quiet" className="trip-shell-refresh" onClick={() => { void refreshNow(); }}><Icon name="refresh" /><span className="ui-visually-hidden">Actualizar</span></Button> : null}
           {/* La configuración del viaje se abre desde su cabecera (prototipo aprobado), disponible para cualquier integrante y sin repetirse en la tarjeta de Mis viajes. */}
-          <Link className="trip-shell-settings" to={`/trips/${tripId ?? ""}/config`} aria-label="Configuración del viaje">Configuración</Link>
+          <Link className="trip-shell-settings" to={`/trips/${tripId ?? ""}/config`} aria-label="Configuración del viaje"><Icon name="settings" /></Link>
         </div>
+        <h1>{name || "Viaje"}</h1>
       </header>
       <Tabs idPrefix="trip-tab" label="Secciones del viaje" items={tabs} selected={root.tab}
         onSelect={(id) => { if (id !== root.tab) select(id as TripTab); }}>

@@ -30,7 +30,7 @@ export function PublishedPhotosSection({ items, marked, busy, onToggle }: Publis
             : <span className="post-photo-placeholder" role="img" aria-label={caption(index)} />}
           <span className="post-photo-status">{removed ? "Se quitará al guardar" : "Publicada"}</span>
           <span className="post-photo-actions">
-            <button type="button" className="ui-button" aria-disabled={busy || undefined} aria-label={removed ? `Deshacer quitar ${label(index)}` : `Quitar ${label(index)}`}
+            <button type="button" className="ui-button ui-button--secondary" aria-disabled={busy || undefined} aria-label={removed ? `Deshacer quitar ${label(index)}` : `Quitar ${label(index)}`}
               onClick={() => { if (!busy) onToggle(item.id); }}>{removed ? "Deshacer" : "Quitar"}</button>
           </span>
         </li>;

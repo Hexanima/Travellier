@@ -1,0 +1,9 @@
+/* Barra principal: solo en Viajes, Avisos y Perfil. El contenido reserva su alto para no quedar tapado. */
+.app-shell.with-bottom-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.bottom-nav { position: fixed; inset: auto 0 0; z-index: 5; display: flex; justify-content: center; gap: 12px; padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-top: 1px solid var(--ui-color-border); background: var(--ui-color-surface); }
+.bottom-nav__item { display: grid; flex: 1 1 0; justify-items: center; align-content: center; gap: 2px; max-width: 160px; min-height: 52px; border-radius: var(--ui-radius-control); color: var(--ui-color-muted); font-size: .75rem; line-height: 1.125rem; font-weight: 600; text-decoration: none; }
+.bottom-nav__item .ui-icon { display: block; width: 24px; height: 24px; }
+.bottom-nav__item[aria-current="page"] { background: var(--ui-color-soft); color: var(--ui-color-brand); }
+.bottom-nav__item:focus-visible { outline: 3px solid var(--ui-color-focus); outline-offset: 3px; }
+.bottom-nav__icon { position: relative; }
+.bottom-nav__dot { position: absolute; top: -2px; right: -4px; width: 10px; height: 10px; border: 2px solid var(--ui-color-surface); border-radius: var(--ui-radius-pill); background: var(--ui-color-danger); }

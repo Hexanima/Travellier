@@ -35,7 +35,7 @@ describe("activity form state", () => {
   });
   it.each([
     [{ title: " " }, "title"], [{ date: "" }, "date"], [{ time: "" }, "time"],
-    [{ date: "2026-02-30" }, "scheduledAt"], [{ time: "25:00" }, "scheduledAt"],
+    [{ date: "30/02/2026" }, "date"], [{ date: "2026-02-30" }, "date"], [{ time: "25:00" }, "time"],
     [{ time: "07:00" }, "scheduledAt"], [{ time: "06:59" }, "scheduledAt"], [{ time: "15:01" }, "scheduledAt"],
     [{ date: "2026-09-26" }, "scheduledAt"],
   ])("rejects invalid input %j", (change, field) => invalid(change, field));

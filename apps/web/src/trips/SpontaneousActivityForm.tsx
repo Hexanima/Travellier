@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, LoadingState, TextField } from "../components/index.js";
+import { Button, DateField, Feedback, LoadingState, TextField, TimeField } from "../components/index.js";
 import { initialNewActivity, newActivityWhen, resolveNewActivity } from "./new-activity-draft.js";
 import { draftKeyFor, setNewActivity, type NewActivityDraft, type PostDraft } from "./post-draft.js";
 import type { ItineraryDayResponse, TripItineraryApi } from "./trip-itinerary-api.js";
@@ -88,9 +88,9 @@ function Form({ itinerary, timeZone: zone, tripId, draft, commit, setReturned, c
       <form ref={formRef} className="activity-form" onSubmit={accept} noValidate>
         <TextField label="Título" name="title" value={values.title} required error={shown("title")} onChange={(event) => update("title", event.target.value)} />
         <div className="activity-date-time">
-          <TextField label="Fecha" name="date" type="date" value={values.date} required error={shown("date")} onChange={(event) => update("date", event.target.value)} />
-          <TextField label="Hora prevista" name="time" type="time" value={values.time} required error={shown("time", "scheduledAt")}
-            onChange={(event) => update("time", event.target.value)} />
+          <DateField label="Fecha" name="date" value={values.date} required error={shown("date")} onChange={(value) => update("date", value)} />
+          <TimeField label="Hora prevista" name="time" value={values.time} required error={shown("time", "scheduledAt")}
+            onChange={(value) => update("time", value)} />
         </div>
         <fieldset className="activity-duration">
           <legend>Duración estimada · opcional</legend>

@@ -3,14 +3,12 @@ import { err, ok, type Result } from "../types/result.js";
 import type { ObjectId } from "../value-objects/object-id.js";
 import type { TripMember } from "./trip-member.js";
 
-export type TripVisibility = "private" | "public";
 export type TripExpenseMode = "register" | "balance";
 
 export interface Trip {
   id: ObjectId;
   name: string;
   description: string | null;
-  visibility: TripVisibility;
   inviteCode: string;
   expenseMode: TripExpenseMode;
   /** Titular actual del viaje; siempre es admin. */
@@ -28,7 +26,6 @@ export interface CreateTripWithAdminInput {
   description?: string | null;
   inviteCode: string;
   createdAt: Date;
-  visibility?: TripVisibility;
   expenseMode?: TripExpenseMode;
 }
 
@@ -50,11 +47,6 @@ export const createTripWithAdmin = (
       { field: "inviteCode", code: "required", message: "Invitation code is required." },
     ]));
   }
-  if (input.visibility !== undefined && input.visibility !== "private" && input.visibility !== "public") {
-    return err(new ValidationError([
-      { field: "visibility", code: "invalid", message: "Trip visibility is invalid." },
-    ]));
-  }
   if (input.expenseMode !== undefined && input.expenseMode !== "register" && input.expenseMode !== "balance") {
     return err(new ValidationError([
       { field: "expenseMode", code: "invalid", message: "Trip expense mode is invalid." },
@@ -65,7 +57,6 @@ export const createTripWithAdmin = (
     id: input.tripId,
     name: input.name,
     description: input.description ?? null,
-    visibility: input.visibility ?? "private",
     inviteCode: input.inviteCode,
     expenseMode: input.expenseMode ?? "register",
     ownerId: input.creatorId,

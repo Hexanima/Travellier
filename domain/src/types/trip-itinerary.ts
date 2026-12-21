@@ -1,5 +1,6 @@
 import type { Activity } from "../entities/activity.js";
 import type { ItineraryDay } from "../entities/itinerary-day.js";
+import type { Lodging } from "../entities/lodging.js";
 import type { Post } from "../entities/post.js";
 import type { Transport } from "../entities/transport.js";
 import type { TripDestination } from "../entities/trip-destination.js";
@@ -47,6 +48,7 @@ export interface TripItinerarySnapshot {
   /** Includes posts created without a day; the read model projects them by context. */
   posts: Post[];
   expenses: ItineraryExpense[];
+  lodgings?: Lodging[];
 }
 
 export type ItineraryItem = {
@@ -94,6 +96,9 @@ export interface TransportCostTotals {
   withoutCurrency: { transportCount: number };
 }
 
+/** A place to stay as the itinerary shows it: who paid it is read from the lodgings themselves. */
+export type ItineraryLodging = Omit<Lodging, "payments" | "shares">;
+
 export interface TripItinerary {
   tripId: ObjectId;
   expenseMode: Trip["expenseMode"];
@@ -110,4 +115,5 @@ export interface TripItinerary {
   expenses: ItineraryExpenseAttribution[];
   /** Whole Trip transport costs per person, separate from post expenses and balance. */
   transportCostTotals: TransportCostTotals;
+  lodgings: ItineraryLodging[];
 }

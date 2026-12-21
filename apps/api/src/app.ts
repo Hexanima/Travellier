@@ -18,8 +18,6 @@ import {
   type RevokeSessionPayload,
   type JoinTripByCodePayload,
   type JoinTripByCodeResult,
-  type JoinPublicTripPayload,
-  type ListPublicTripsPayload,
   type ResolveTripInvitationPayload,
   type CreateTripPayload,
   type GetTripPayload,
@@ -27,12 +25,10 @@ import {
   type UpdateTripConfigurationPayload,
   type TripListItem,
   type TripView,
-  type TripDetail,
   type TripItinerary,
   type GetTripItineraryPayload,
   type GetTripBalancePayload,
   type TripBalance,
-  type PublicTripPreview,
   type TripMemberSummary,
   type ListTripMembersPayload,
   type ExpelTripParticipantPayload,
@@ -45,10 +41,16 @@ import {
   type DeleteTripPayload,
   type CreateJourneyTransportPayload,
   type UpdateJourneyTransportPayload,
+  type Lodging,
+  type ListTripLodgingsPayload,
+  type CreateTripLodgingPayload,
+  type UpdateTripLodgingPayload,
+  type DeleteTripLodgingPayload,
   type JourneyTransportFields,
   type TripDestination,
   type Transport,
   type Activity,
+  type ActivityAttendance,
   type ActivityParticipation,
   type SetTripActivityParticipationPayload,
   type SetTripActivityParticipationResult,
@@ -68,6 +70,7 @@ import {
   type UpdateTripPostPayload,
   type UpdateTripPostResult,
   type TripPostPayload,
+  type TripPostCard,
   type PostDetailPayload,
   type TripPostChainResult,
   type PhotoPayload,
@@ -175,7 +178,8 @@ export interface TripInvitationApi {
 
 export interface TripApi extends TripInvitationApi {
   createPost?: (payload: CreateTripPostPayload) => AsyncResult<CreateTripPostResult>;
-  listPosts?: (payload: TripPostPayload) => AsyncResult<Post[]>;
+  /** The diary with the card of each memory (counters, root activity and cover); the route keeps answering `{ posts: [...] }`. */
+  listPosts?: (payload: TripPostPayload) => AsyncResult<TripPostCard[]>;
   getPost?: (payload: PostDetailPayload) => AsyncResult<Post>;
   getPostChain?: (payload: PostDetailPayload) => AsyncResult<TripPostChainResult>;
   updatePost?: (payload: UpdateTripPostPayload) => AsyncResult<UpdateTripPostResult>;
@@ -199,6 +203,7 @@ export interface TripApi extends TripInvitationApi {
   unlikeComment?: (payload: TripCommentLikePayload) => AsyncResult<LikeState>;
   getPostLikes?: (payload: TripPostLikePayload) => AsyncResult<TripPostLikesView>;
   getActivityParticipation?: (payload: ActivityDetailPayload) => AsyncResult<ActivityParticipation | null>;
+  listActivityAttendance?: (payload: Omit<ActivityDetailPayload, "activityId">) => AsyncResult<ActivityAttendance[]>;
   setActivityParticipation?: (payload: SetTripActivityParticipationPayload) => AsyncResult<SetTripActivityParticipationResult>;
   createActivity?: (payload: CreateTripActivityPayload) => AsyncResult<CreateTripActivityResult>;
   listActivities?: (payload: TripActivityPayload) => AsyncResult<Activity[]>;
@@ -206,13 +211,11 @@ export interface TripApi extends TripInvitationApi {
   updateActivity?: (payload: UpdateTripActivityPayload) => AsyncResult<UpdateTripActivityResult>;
   deleteActivity?: (payload: ActivityDetailPayload) => AsyncResult<void>;
   create?: (payload: CreateTripPayload) => AsyncResult<TripView>;
-  get?: (payload: GetTripPayload) => AsyncResult<TripDetail>;
+  get?: (payload: GetTripPayload) => AsyncResult<TripView>;
   delete?: (payload: DeleteTripPayload) => AsyncResult<void>;
   getItinerary?: (payload: GetTripItineraryPayload) => AsyncResult<TripItinerary>;
   getBalance?: (payload: GetTripBalancePayload) => AsyncResult<TripBalance>;
   list?: (payload: ListUserTripsPayload) => AsyncResult<TripListItem[]>;
-  listPublic?: (payload: ListPublicTripsPayload) => AsyncResult<PublicTripPreview[]>;
-  joinPublic?: (payload: JoinPublicTripPayload) => AsyncResult<JoinTripByCodeResult>;
   updateConfiguration?: (payload: UpdateTripConfigurationPayload) => AsyncResult<TripView>;
   listMembers?: (payload: ListTripMembersPayload) => AsyncResult<TripMemberSummary[]>;
   expelMember?: (payload: ExpelTripParticipantPayload) => AsyncResult<void>;
@@ -226,6 +229,10 @@ export interface TripApi extends TripInvitationApi {
   createTransport?: (payload: CreateJourneyTransportPayload) => AsyncResult<Transport>;
   listTransports?: (payload: { authenticatedUserId: ObjectId; tripId: ObjectId; destinationId: ObjectId }) => AsyncResult<Transport[]>;
   updateTransport?: (payload: UpdateJourneyTransportPayload) => AsyncResult<Transport>;
+  listLodgings?: (payload: ListTripLodgingsPayload) => AsyncResult<Lodging[]>;
+  createLodging?: (payload: CreateTripLodgingPayload) => AsyncResult<Lodging>;
+  updateLodging?: (payload: UpdateTripLodgingPayload) => AsyncResult<Lodging>;
+  deleteLodging?: (payload: DeleteTripLodgingPayload) => AsyncResult<void>;
 }
 
 export type RequestAuthenticator = (
@@ -364,6 +371,8 @@ const errorResponse = (error: { tag: string }): ApiResponse => {
   if (error.tag === "PostNotFoundError") {
     return jsonResponse(404, { error: { code: error.tag, message: "Post not found." } });
   }
+  if (error.tag === "LodgingNotFoundError") return jsonResponse(404, { error: { code: error.tag, message: "Lodging not found." } });
+
   if (error.tag === "DestinationNotFoundError" || error.tag === "TransportNotFoundError") {
     return jsonResponse(404, { error: { code: error.tag, message: "Journey resource not found." } });
   }
@@ -454,15 +463,9 @@ const createTripPayload = (payload: Record<string, unknown>): Omit<CreateTripPay
 };
 
 const configurationPayload = (payload: Record<string, unknown>): Omit<UpdateTripConfigurationPayload, "authenticatedUserId" | "tripId"> | undefined => {
-  const hasVisibility = Object.hasOwn(payload, "visibility");
   const hasExpense = Object.hasOwn(payload, "expenseMode");
-  if ((!hasVisibility && !hasExpense) ||
-    (hasVisibility && !isString(payload.visibility)) ||
-    (hasExpense && !isString(payload.expenseMode))) return undefined;
-  return {
-    ...(hasVisibility ? { visibility: payload.visibility as UpdateTripConfigurationPayload["visibility"] } : {}),
-    ...(hasExpense ? { expenseMode: payload.expenseMode as UpdateTripConfigurationPayload["expenseMode"] } : {}),
-  };
+  if (!hasExpense || !isString(payload.expenseMode)) return undefined;
+  return { expenseMode: payload.expenseMode as UpdateTripConfigurationPayload["expenseMode"] };
 };
 
 const destinationUpdatePayload = (payload: Record<string, unknown>): Pick<UpdateJourneyDestinationPayload, "name" | "order"> | undefined => {
@@ -783,23 +786,6 @@ export const handleApiRequest = async (
     return result.ok ? jsonResponse(200, { trips: result.value }) : errorResponse(result.error);
   }
 
-  if (request.method === "GET" && request.url === "/trips/public") {
-    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
-    if (dependencies.trips?.listPublic === undefined) return unavailableResponse();
-    const result = await dependencies.trips.listPublic({ authenticatedUserId: request.authenticatedUserId });
-    return result.ok ? jsonResponse(200, { trips: result.value }) : errorResponse(result.error);
-  }
-
-  const publicJoinMatch = request.url?.match(/^\/trips\/([^/?]+)\/join$/);
-  if (request.method === "POST" && publicJoinMatch) {
-    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
-    const tripId = createObjectId(publicJoinMatch[1] ?? "");
-    if (!tripId.ok) return invalidRequestResponse();
-    if (dependencies.trips?.joinPublic === undefined) return unavailableResponse();
-    const result = await dependencies.trips.joinPublic({ authenticatedUserId: request.authenticatedUserId, tripId: tripId.value });
-    return result.ok ? jsonResponse(200, result.value) : errorResponse(result.error);
-  }
-
   const itineraryMatch = request.url?.match(/^\/trips\/([^/?]+)\/itinerary$/);
   if (request.method === "GET" && itineraryMatch) {
     if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
@@ -839,6 +825,16 @@ export const handleApiRequest = async (
     if (!result.ok) return errorResponse(result.error);
     if (result.value.outcome === "saved") return jsonResponse(200, { participation: result.value.participation });
     return participationConflictResponse(result.value);
+  }
+
+  const attendanceMatch = request.url?.match(/^\/trips\/([^/?]+)\/attendance$/);
+  if (request.method === "GET" && attendanceMatch) {
+    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
+    const tripId = createObjectId(attendanceMatch[1] ?? "");
+    if (!tripId.ok) return invalidRequestResponse();
+    if (!dependencies.trips?.listActivityAttendance) return unavailableResponse();
+    const result = await dependencies.trips.listActivityAttendance({ tripId: tripId.value, authenticatedUserId: request.authenticatedUserId });
+    return result.ok ? jsonResponse(200, { attendance: result.value }) : errorResponse(result.error);
   }
 
   // Likes are idempotent PUT/DELETE; identity comes only from the token and no body is required or read.
@@ -1137,6 +1133,41 @@ export const handleApiRequest = async (
       const result = await dependencies.trips.updateTransport({ authenticatedUserId: actor, tripId: tripId.value,
         destinationId: destinationId.value, transportId: transportId.value, ...input });
       return result.ok ? jsonResponse(200, { transport: result.value }) : errorResponse(result.error);
+    }
+  }
+
+  const lodgingListMatch = request.url?.match(/^\/trips\/([^/?]+)\/lodgings$/);
+  const lodgingDetailMatch = request.url?.match(/^\/trips\/([^/?]+)\/lodgings\/([^/?]+)$/);
+  if (lodgingListMatch || lodgingDetailMatch) {
+    if (request.authenticatedUserId === undefined) return jsonResponse(401, { error: "Unauthorized" });
+    const tripId = createObjectId((lodgingListMatch ?? lodgingDetailMatch)?.[1] ?? "");
+    const lodgingId = lodgingDetailMatch ? createObjectId(lodgingDetailMatch[2] ?? "") : undefined;
+    if (!tripId.ok || (lodgingId !== undefined && !lodgingId.ok)) return invalidRequestResponse();
+    const context = { authenticatedUserId: request.authenticatedUserId, tripId: tripId.value };
+    if (lodgingListMatch && request.method === "GET") {
+      if (dependencies.trips?.listLodgings === undefined) return unavailableResponse();
+      const result = await dependencies.trips.listLodgings(context);
+      return result.ok ? jsonResponse(200, { lodgings: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingListMatch && request.method === "POST") {
+      if (payload === undefined) return invalidRequestResponse();
+      const { destinationId: rawDestinationId, ...lodging } = payload;
+      const destinationId = createObjectId(isString(rawDestinationId) ? rawDestinationId : "");
+      if (!destinationId.ok) return invalidRequestResponse();
+      if (dependencies.trips?.createLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.createLodging({ ...context, destinationId: destinationId.value, lodging });
+      return result.ok ? jsonResponse(201, { lodging: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingId?.ok && request.method === "PATCH") {
+      if (payload === undefined) return invalidRequestResponse();
+      if (dependencies.trips?.updateLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.updateLodging({ ...context, lodgingId: lodgingId.value, lodging: payload });
+      return result.ok ? jsonResponse(200, { lodging: result.value }) : errorResponse(result.error);
+    }
+    if (lodgingId?.ok && request.method === "DELETE") {
+      if (dependencies.trips?.deleteLodging === undefined) return unavailableResponse();
+      const result = await dependencies.trips.deleteLodging({ ...context, lodgingId: lodgingId.value });
+      return result.ok ? { statusCode: 204, headers: {}, body: "" } : errorResponse(result.error);
     }
   }
 

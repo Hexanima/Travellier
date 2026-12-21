@@ -7,8 +7,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TripJourneyScreen } from "./TripJourneyScreen.js";
 import type { JourneyTransport, TransportDirection, TransportInput, TripJourneyApi } from "./trip-journey-api.js";
-import { itineraryFixture, withUnindicatedTransportCost } from "./itinerary-test-fixture.js";
-import type { TripItineraryApi, TripItineraryResponse } from "./trip-itinerary-api.js";
 import type { TripManagementApi, TripResult } from "./trip-management-api.js";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,8 +14,8 @@ const tripId = "507f191e810c19729de860ea";
 const first = { id: "507f1f77bcf86cd799439013", tripId, name: "Bariloche", order: 1, createdAt: "2026-09-24T12:00:00.000Z", hasRecords: false };
 const second = { id: "507f1f77bcf86cd799439015", tripId, name: "Córdoba", order: 2, createdAt: "2026-09-24T12:00:00.000Z", hasRecords: false };
 const third = { ...second, id: "507f1f77bcf86cd799439021", name: "Carlos Paz", order: 3 };
-const trip = { kind: "member", id: tripId, name: "Patagonia", description: null,
-  primaryDestination: { name: "Bariloche" }, visibility: "private", inviteCode: "VIAJE-X7K2",
+const trip = { id: tripId, name: "Patagonia", description: null,
+  primaryDestination: { name: "Bariloche" }, inviteCode: "VIAJE-X7K2",
   expenseMode: "register" };
 const roots: ReturnType<typeof createRoot>[] = [];
 afterEach(async () => {
@@ -26,7 +24,7 @@ afterEach(async () => {
 });
 
 async function render(options: { trip?: unknown; tripFailure?: unknown; destinations?: unknown; loadFailure?: boolean; failureCode?: string;
-  transports?: JourneyTransport[]; itinerary?: TripItineraryApi } = {}) {
+  transports?: JourneyTransport[] } = {}) {
   const get = vi.fn().mockResolvedValue(options.tripFailure ?? { ok: true, value: options.trip ?? trip });
   const listDestinations = vi.fn().mockResolvedValue(options.loadFailure
     ? { ok: false, error: { kind: "network", ...(options.failureCode === undefined ? {} : { code: options.failureCode }) } }
@@ -50,12 +48,21 @@ async function render(options: { trip?: unknown; tripFailure?: unknown; destinat
   roots.push(root);
   await act(async () => root.render(<MemoryRouter initialEntries={[`/trips/${tripId}/journey`]}>
     <Routes><Route path="/trips/:tripId/journey" element={<TripJourneyScreen trips={{ get } as unknown as TripManagementApi}
-      journey={journey} itinerary={options.itinerary} />} /></Routes>
+      journey={journey} />} /></Routes>
   </MemoryRouter>));
   return { container, get, listDestinations, listTransports, createDestination, deleteDestination, createTransport, updateTransport };
 }
 
-const change = async (form: HTMLFormElement, name: string, value: string) => act(async () => {
+const change = async (form: HTMLFormElement, name: string, value: string) => {
+  // Fecha y hora son dos campos: «2026-10-01T12:00» completa los dos y «» los vacía.
+  if (name === "departureAt" || name === "arrivalAt") {
+    const [date = "", time = ""] = value.split("T");
+    await write(form, name, date); await write(form, `${name}-time`, time);
+    return;
+  }
+  await write(form, name, value);
+};
+const write = async (form: HTMLFormElement, name: string, value: string) => act(async () => {
   const input = form.querySelector(`[name="${name}"]`) as HTMLInputElement;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -380,13 +387,6 @@ describe("TripJourneyScreen", () => {
     ]);
   });
 
-  it("does not expose forms to a non-member public preview", async () => {
-    const { container, listDestinations } = await render({ trip: { ...trip, kind: "public" } });
-    expect(container.textContent).toContain("integrantes");
-    expect(container.querySelector("form")).toBeNull();
-    expect(listDestinations).not.toHaveBeenCalled();
-  });
-
   it("offers retry when loading destinations fails", async () => {
     const { container, listDestinations } = await render({ loadFailure: true });
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("cargar");
@@ -422,104 +422,36 @@ describe("TripJourneyScreen", () => {
     expect(missing.container.querySelector('[role="alert"]')?.textContent).toBe("No encontramos este viaje.");
   });
 
-  describe("transport cost totals", () => {
-    const itineraryApi = (value: TripItineraryResponse = itineraryFixture() as TripItineraryResponse) =>
-      ({ get: vi.fn().mockResolvedValue({ ok: true, value }) });
-    const flush = () => act(async () => { await Promise.resolve(); });
+});
 
-    it("shows the per-currency total of the trip, apart from expenses and balance", async () => {
-      const itinerary = itineraryApi();
-      const { container } = await render({ itinerary });
-      expect(itinerary.get).toHaveBeenCalledWith(tripId);
-      expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
-      expect(container.textContent).toContain("Total del viaje");
-      expect(container.textContent).toContain("No es un gasto ni entra en el balance");
-      expect(container.querySelectorAll("form.journey-transport-form")).toHaveLength(2);
-    });
-
-    it("lists a previous cost without currency apart", async () => {
-      const { container } = await render({ itinerary: itineraryApi(withUnindicatedTransportCost(itineraryFixture() as TripItineraryResponse)) });
-      expect(container.querySelector("[data-transport-cost-unindicated]")?.textContent).toContain("Moneda sin indicar");
-    });
-
-    it("does not block the screen when the itinerary fails, and offers a retry", async () => {
-      const itinerary = { get: vi.fn().mockResolvedValueOnce({ ok: false, error: { kind: "network" } })
-        .mockResolvedValue({ ok: true, value: itineraryFixture() }) };
-      const { container } = await render({ itinerary: itinerary as unknown as TripItineraryApi });
-      expect(container.querySelector("[data-transport-costs]")).toBeNull();
-      expect(container.querySelector("[data-transport-costs-unavailable]")?.textContent).toContain("No pudimos cargar los totales");
-      expect(container.querySelectorAll("form.journey-transport-form")).toHaveLength(2);
-      await act(async () => Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Reintentar totales")?.click());
-      expect(container.querySelector("[data-transport-costs]")).not.toBeNull();
-      expect(container.querySelector("[data-transport-costs-unavailable]")).toBeNull();
-    });
-
-    it("un timeout al cargar los totales tiene su propio texto y conserva el reintento (T150)", async () => {
-      const itinerary = { get: vi.fn().mockResolvedValue({ ok: false, error: { kind: "network", code: "TimeoutError" } }) };
-      const { container } = await render({ itinerary: itinerary as unknown as TripItineraryApi });
-      expect(container.querySelector("[data-transport-costs-unavailable]")?.textContent)
-        .toContain("La conexión tardó demasiado. Intentá nuevamente.");
-      expect(container.textContent).not.toContain("No pudimos cargar los totales");
-      expect(Array.from(container.querySelectorAll("button")).some((item) => item.textContent === "Reintentar totales")).toBe(true);
-    });
-
-    it("una conexión caída al cargar los totales conserva el texto de siempre (T150)", async () => {
-      const itinerary = { get: vi.fn().mockResolvedValue({ ok: false, error: { kind: "network", code: "NetworkError" } }) };
-      const { container } = await render({ itinerary: itinerary as unknown as TripItineraryApi });
-      expect(container.querySelector("[data-transport-costs-unavailable]")?.textContent)
-        .toContain("No pudimos cargar los totales de costo de transporte.");
-      expect(container.textContent).not.toContain("tardó demasiado");
-    });
-
-    it("refreshes only the totals after saving a transport, keeping destinations and entered forms", async () => {
-      const itinerary = itineraryApi();
-      const { container, listDestinations, listTransports, createTransport } = await render({ itinerary });
-      const forms = () => Array.from(container.querySelectorAll<HTMLFormElement>("form.journey-transport-form"));
-      await change(forms()[1]!, "departurePlace", "Sin guardar");
-      const calls = { destinations: listDestinations.mock.calls.length, transports: listTransports.mock.calls.length };
-      const updated = itineraryFixture() as TripItineraryResponse;
-      updated.transportCostTotals = { byCurrency: [{ currency: "EUR", totalCents: 4000, transportCount: 1 }], withoutCurrency: { transportCount: 0 } };
-      itinerary.get.mockResolvedValueOnce({ ok: true, value: updated });
-      await change(forms()[0]!, "departurePlace", "AEP");
-      await change(forms()[0]!, "arrivalPlace", "BRC");
-      await change(forms()[0]!, "departureAt", "2026-10-10T08:00");
-      await change(forms()[0]!, "arrivalAt", "2026-10-10T10:00");
-      await submit(forms()[0]!);
-      await flush();
-      expect(createTransport).toHaveBeenCalledOnce();
-      expect(itinerary.get).toHaveBeenCalledTimes(2);
-      expect(listDestinations.mock.calls.length).toBe(calls.destinations);
-      expect(listTransports.mock.calls.length).toBe(calls.transports);
-      expect(container.querySelector('[data-transport-currency="EUR"]')?.textContent).toContain("EUR 40,00");
-      expect(container.querySelector('[data-transport-currency="ARS"]')).toBeNull();
-      expect((forms()[1]!.querySelector('[name="departurePlace"]') as HTMLInputElement).value).toBe("Sin guardar");
-    });
-
-    it("keeps the previous totals with a stale warning when the refresh after saving fails, and retries", async () => {
-      const itinerary = itineraryApi();
-      const { container, createTransport } = await render({ itinerary });
-      const forms = () => Array.from(container.querySelectorAll<HTMLFormElement>("form.journey-transport-form"));
-      expect(container.querySelector("[data-transport-costs-stale]")).toBeNull();
-      itinerary.get.mockResolvedValueOnce({ ok: false, error: { kind: "network" } });
-      await change(forms()[0]!, "departurePlace", "AEP");
-      await change(forms()[0]!, "arrivalPlace", "BRC");
-      await change(forms()[0]!, "departureAt", "2026-10-10T08:00");
-      await change(forms()[0]!, "arrivalAt", "2026-10-10T10:00");
-      await submit(forms()[0]!);
-      await flush();
-      expect(createTransport).toHaveBeenCalledOnce();
-      expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
-      expect(container.querySelector("[data-transport-costs-unavailable]")).toBeNull();
-      expect(container.querySelector("[data-transport-costs-stale]")?.textContent).toContain("Los totales pueden estar desactualizados");
-      await act(async () => Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Reintentar totales")?.click());
-      expect(container.querySelector("[data-transport-costs-stale]")).toBeNull();
-      expect(container.querySelector('[data-transport-currency="ARS"]')?.textContent).toContain("ARS 999,00");
-    });
-
-    it("behaves as before without an itinerary client", async () => {
-      const { container } = await render();
-      expect(container.querySelector("[data-transport-costs]")).toBeNull();
-      expect(container.querySelector("[data-transport-costs-unavailable]")).toBeNull();
-    });
+describe("tramos: resumen y formulario", () => {
+  const toggles = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLButtonElement>(".journey-summary > button"));
+  const panel = (button: HTMLButtonElement) => document.getElementById(button.getAttribute("aria-controls")!)!;
+  it("con transportes cargados muestra el resumen y abre el formulario al editar, sin perder lo escrito al plegarlo", async () => {
+    const { container } = await render({ transports: sameDestination() });
+    expect(container.querySelector(".journey-summary")?.textContent).toContain("Auto · A → B");
+    const edit = toggles(container)[0]!;
+    expect(edit.textContent).toBe("Editar la llegada"); expect(panel(edit).hidden).toBe(true);
+    await act(async () => edit.click());
+    expect(edit.textContent).toBe("Cerrar"); expect(edit.getAttribute("aria-expanded")).toBe("true"); expect(panel(edit).hidden).toBe(false);
+    await change(panel(edit).querySelector("form")!, "arrivalPlace", "Otro lugar");
+    await act(async () => edit.click()); await act(async () => edit.click());
+    expect((panel(edit).querySelector('[name="arrivalPlace"]') as HTMLInputElement).value).toBe("Otro lugar");
+  });
+  it("en un viaje sin transportes abre solo la primera llegada", async () => {
+    const { container } = await render({ destinations: [first, second] });
+    expect(toggles(container).map((button) => button.textContent)).toEqual(["Cerrar", "Agregar la salida", "Agregar la llegada", "Agregar la salida"]);
+  });
+  it("al guardar vuelve al resumen y lo dice", async () => {
+    const { container, updateTransport } = await render({ transports: sameDestination() });
+    const edit = toggles(container)[0]!;
+    await act(async () => edit.click());
+    await change(panel(edit).querySelector("form")!, "arrivalPlace", "Centro");
+    await submit(panel(edit).querySelector("form")!);
+    expect(updateTransport).toHaveBeenCalledTimes(1);
+    expect(panel(edit).hidden).toBe(true);
+    expect(container.querySelector(".journey-summary")?.textContent).toContain("A → Centro");
+    expect(container.querySelector(".journey-summary__saved")?.textContent).toBe("Cambios guardados");
+    expect(document.activeElement).toBe(edit);
   });
 });

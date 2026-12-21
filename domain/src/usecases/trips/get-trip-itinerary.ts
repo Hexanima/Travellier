@@ -123,6 +123,9 @@ const compose = (snapshot: TripItinerarySnapshot): TripItinerary => {
     expenseSummary: { ...totalizeExpenses(attributions), outsideItinerary: totalizeExpenses(attributions.filter((value) => value.dayId === null)) },
     expenses: attributions,
     transportCostTotals: transportCostTotals(transports),
+    lodgings: (snapshot.lodgings ?? []).map((lodging) => ({ id: lodging.id, tripId: lodging.tripId, destinationId: lodging.destinationId, name: lodging.name,
+      price: lodging.price, currency: lodging.currency, priceBasis: lodging.priceBasis, people: lodging.people, nights: lodging.nights,
+      mapsUrl: lodging.mapsUrl, timeZone: lodging.timeZone, createdAt: lodging.createdAt })),
   };
 };
 

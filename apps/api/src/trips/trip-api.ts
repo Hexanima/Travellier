@@ -12,9 +12,7 @@ import {
   getTripItinerary,
   getTripBalance,
   listTripMembers,
-  listPublicTrips,
   listUserTrips,
-  joinPublicTrip,
   updateTripConfiguration,
   createJourneyDestination,
   listJourneyDestinations,
@@ -23,6 +21,10 @@ import {
   listJourneyTransports,
   updateJourneyTransport,
   deleteJourneyDestination,
+  createTripLodging,
+  listTripLodgings,
+  updateTripLodging,
+  deleteTripLodging,
   deleteTrip,
   createTripActivity,
   listTripActivities,
@@ -30,6 +32,7 @@ import {
   updateTripActivity,
   deleteTripActivity,
   getTripActivityParticipation,
+  listTripActivityAttendance,
   setTripActivityParticipation,
   createTripPost,
   createTripPhotoUploads,
@@ -60,10 +63,10 @@ import {
 import type { TripApi } from "../app.js";
 import { createMongoTripManagementRepository } from "../adapters/mongodb/trip-management-repository.js";
 import { createMongoTripMemberRepository } from "../adapters/mongodb/trip-member-repository.js";
-import { createMongoTripInvitationRepositories } from "../adapters/mongodb/trip-invitation-repositories.js";
 import { createMongoTripJourneyRepository } from "../adapters/mongodb/trip-journey-repository.js";
 import { createMongoTripItineraryQueryRepository } from "../adapters/mongodb/trip-itinerary-query-repository.js";
 import { createMongoTripBalanceQueryRepository } from "../adapters/mongodb/trip-balance-query-repository.js";
+import { createMongoTripLodgingRepository } from "../adapters/mongodb/trip-lodging-repository.js";
 import { createMongoTripDeletionRepository } from "../adapters/mongodb/trip-deletion-repository.js";
 import { createMongoTripMemberAdministrationRepository } from "../adapters/mongodb/trip-member-administration-repository.js";
 import { createTripInvitationApi } from "./trip-invitation-api.js";
@@ -96,11 +99,11 @@ export interface TripApiOptions {
 export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): TripApi => {
   const trips = createMongoTripManagementRepository(database);
   const members = createMongoTripMemberRepository(database);
-  const publicJoinMembers = createMongoTripInvitationRepositories(database).members;
   const journeys = createMongoTripJourneyRepository(database);
   const itinerary = createMongoTripItineraryQueryRepository(database);
   const balance = createMongoTripBalanceQueryRepository(database);
   const journeyDependencies = { journeys, members, createId };
+  const lodgingDependencies = { lodgings: createMongoTripLodgingRepository(database), createId, now: () => new Date() };
   const deletion = createMongoTripDeletionRepository(database);
   const memberAdministration = createMongoTripMemberAdministrationRepository(database);
   const activityDependencies = { activities: createMongoTripActivityRepository(database), createId, now: () => new Date() };
@@ -139,6 +142,7 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
     unlikeComment: (payload) => unlikeTripComment.execute(likeDependencies, payload),
     getPostLikes: (payload) => getTripPostLikes.execute(likeDependencies, payload),
     getActivityParticipation: (payload) => getTripActivityParticipation.execute(participationDependencies, payload),
+    listActivityAttendance: (payload) => listTripActivityAttendance.execute(participationDependencies, payload),
     setActivityParticipation: (payload) => setTripActivityParticipation.execute(participationDependencies, payload),
     createActivity: (payload) => createTripActivity.execute(activityDependencies, payload),
     listActivities: (payload) => listTripActivities.execute(activityDependencies, payload),
@@ -151,8 +155,6 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
     getItinerary: (payload) => getTripItinerary.execute({ members, itinerary }, payload),
     getBalance: (payload) => getTripBalance.execute({ balance }, payload),
     list: (payload) => listUserTrips.execute({ trips }, payload),
-    listPublic: (payload) => listPublicTrips.execute({ trips }, payload),
-    joinPublic: (payload) => joinPublicTrip.execute({ members: publicJoinMembers, now: () => new Date() }, payload),
     updateConfiguration: (payload) => updateTripConfiguration.execute({ trips }, payload),
     listMembers: (payload) => listTripMembers.execute({ members }, payload),
     expelMember: (payload) => expelTripParticipant.execute({ administration: memberAdministration, now: () => new Date() }, payload),
@@ -163,6 +165,10 @@ export const createTripApi = (database: Db, { storage }: TripApiOptions = {}): T
     listDestinations: (payload) => listJourneyDestinations.execute({ ...journeyDependencies, deletion }, payload),
     updateDestination: (payload) => updateJourneyDestination.execute(journeyDependencies, payload),
     deleteDestination: (payload) => deleteJourneyDestination.execute({ deletion }, payload),
+    listLodgings: (payload) => listTripLodgings.execute(lodgingDependencies, payload),
+    createLodging: (payload) => createTripLodging.execute(lodgingDependencies, payload),
+    updateLodging: (payload) => updateTripLodging.execute(lodgingDependencies, payload),
+    deleteLodging: (payload) => deleteTripLodging.execute(lodgingDependencies, payload),
     createTransport: (payload) => createJourneyTransport.execute({ ...journeyDependencies, createId }, payload),
     listTransports: (payload) => listJourneyTransports.execute(journeyDependencies, payload),
     updateTransport: (payload) => updateJourneyTransport.execute(journeyDependencies, payload),

@@ -97,7 +97,7 @@ describe("Trip tabs and the way back", () => {
     expect(document.body.textContent).toContain("Integrantes");
     await click(tab("Diario"));
     expect(here.path).toBe(`/trips/${A}/memories`);
-    expect(selectedTabs()).toEqual(["Diario", "Posts"]);
+    expect(selectedTabs()).toEqual(["Diario", "Recuerdos"]);
     await click(tab("Itinerario"));
     expect(here.path).toBe(`/trips/${A}/itinerary`);
     await back();
@@ -113,7 +113,7 @@ describe("Trip tabs and the way back", () => {
     scrollIntoView.mockClear();
     await back();
     expect(here.path).toBe(`/trips/${A}/memories`);
-    expect(selectedTabs()).toEqual(["Diario", "Posts"]);
+    expect(selectedTabs()).toEqual(["Diario", "Recuerdos"]);
     expect(scrollIntoView.mock.contexts).toContain(row());
     expect(document.activeElement).toBe(row());
   });

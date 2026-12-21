@@ -14,6 +14,7 @@ export * from "./trip-not-found-error.js";
 export * from "./invite-code-conflict-error.js";
 export * from "./destination-not-found-error.js";
 export * from "./transport-not-found-error.js";
+export * from "./lodging-not-found-error.js";
 export * from "./journey-conflict-error.js";
 export * from "./itinerary-conflict-error.js";
 export * from "./deletion-conflict-error.js";

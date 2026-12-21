@@ -90,7 +90,7 @@ describe("itinerary screen", () => {
     value.posts.push(child); value.activities[0].postIds = [itineraryId(10), child.id];
     const { container } = await render(vi.fn().mockResolvedValue({ ok: true, value }));
     expect(container.querySelectorAll(`[data-itinerary-post="${child.id}"]`)).toHaveLength(1);
-    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"] [data-itinerary-post="${child.id}"]`)?.textContent).toContain("Relacionado con otro post");
+    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"] [data-itinerary-post="${child.id}"]`)?.textContent).toContain("Continúa otro recuerdo");
     expect(container.querySelector(`[data-itinerary-item="${child.id}"]`)).toBeNull();
   });
   it("labels relations from the context, even when the post's own links are empty", async () => {
@@ -105,7 +105,7 @@ describe("itinerary screen", () => {
     const node = container.querySelector(`[data-itinerary-item="${itineraryId(6)}"] [data-itinerary-post="${descendant.id}"]`);
     expect(descendant.transportId).toBeNull(); expect(descendant.parentPostId).toBeNull();
     expect(node?.textContent).toContain("Vinculado a transporte");
-    expect(node?.textContent).toContain("Relacionado con otro post");
+    expect(node?.textContent).toContain("Continúa otro recuerdo");
   });
   it("lists posts outside the itinerary in their own section, with their expense, without adding it to any day", async () => {
     const value = fixture();
@@ -183,9 +183,9 @@ describe("itinerary screen", () => {
   });
   it("links to the balance from the header whatever the expense mode (it lives in the itinerary panel)", async () => {
     const { container } = await render(vi.fn().mockResolvedValue({ ok: true, value: fixture() }));
-    expect(container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Balance");
+    expect(container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Gastos");
     const empty = await render(vi.fn().mockResolvedValue({ ok: true, value: { ...fixture(), days: [], activities: [], posts: [], transports: [] } }));
-    expect(empty.container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Balance");
+    expect(empty.container.querySelector(`.itinerary-header a[href="/trips/${itineraryId(1)}/balance"]`)?.textContent).toBe("Gastos");
   });
   it("shows loading until the aggregate resolves", async () => {
     let resolve: (value: unknown) => void = () => undefined;

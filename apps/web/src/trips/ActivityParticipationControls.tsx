@@ -17,7 +17,7 @@ const changeText = (fields: DecisionRequired["changedFields"]) => fields.length 
 function DecisionNotice({ mark, timeZone }: { mark: DecisionRequired; timeZone?: string }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const when = new Intl.DateTimeFormat("es-AR", { ...(timeZone ? { timeZone } : {}), dateStyle: "medium", timeStyle: "short" });
+  const when = new Intl.DateTimeFormat("es-AR", { ...(timeZone ? { timeZone } : {}), day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   // Opening the explanation is local UI state: it never touches the persisted mark.
   return <div className="activity-participation-modified">
     <button type="button" className="ui-button activity-modified" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>Modificado</button>
@@ -35,7 +35,8 @@ export function ActivityParticipationControls({ title, state, timeZone, onChange
     <legend>Tu participación</legend>
     {!state || state.kind === "loading" ? <LoadingState label="Cargando tu participación…" /> : null}
     {state?.kind === "ready" ? <>
-      <p className="activity-participation-status">{statusLabels[state.status]}</p>
+      {/* El botón marcado ya muestra la respuesta: el texto solo se ve mientras falta responder. */}
+      <p className={state.status === "pending" ? "activity-participation-status" : "activity-participation-status ui-visually-hidden"}>{statusLabels[state.status]}</p>
       {state.decisionRequired ? <DecisionNotice mark={state.decisionRequired} timeZone={timeZone} /> : null}
       <div className="activity-participation-actions">
         {choices.map(({ status, label }) => <Button key={status} aria-pressed={state.status === status}

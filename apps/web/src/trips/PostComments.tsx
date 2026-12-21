@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
-import { Button, Feedback, LoadingState, Modal, TextAreaField } from "../components/index.js";
+import { Avatar, Button, Feedback, Icon, LoadingState, Modal, TextAreaField } from "../components/index.js";
 import { commentLength, commentProblem, COMMENT_MAX } from "./comment-text.js";
 import type { TripFailure, TripResult } from "./trip-management-api.js";
 import { oldestFirst, type CommentResponse, type TripCommentApi } from "./trip-comment-api.js";
@@ -40,9 +40,9 @@ export function LikeButton({ likeKey, state, busy, disabled, notice, onToggle }:
   const noticeId = `like-notice-${likeKey.replace(":", "-")}`;
   /* While busy the button stays focusable (`aria-disabled`, not `disabled`) so the focus is never lost; the press is ignored. */
   return <div className="like-control">
-    <button type="button" className="ui-button like-button" data-like={likeKey} aria-pressed={state?.liked ?? false} aria-busy={busy || undefined}
+    <button type="button" className="ui-button ui-button--quiet like-button" data-like={likeKey} aria-pressed={state?.liked ?? false} aria-busy={busy || undefined}
       aria-disabled={busy || undefined} aria-describedby={notice ? noticeId : undefined} disabled={disabled || !state} onClick={() => { if (!busy) onToggle(); }}>
-      {state?.liked ? "Quitar me gusta" : "Me gusta"}{state ? <> <span className="like-count">{state.count}</span></> : null}
+      <Icon name="heart" filled={state?.liked ?? false} />{state?.liked ? "Quitar me gusta" : "Me gusta"}{state ? <> <span className="like-count">{state.count}</span></> : null}
     </button>
     {notice ? <Feedback id={noticeId} variant="error" role="status">{notice}</Feedback> : null}
   </div>;
@@ -80,7 +80,7 @@ export function CommentComposer({ name, label, text, onText, onSubmit, submitLab
       <button type="submit" className="ui-button" disabled={problem !== undefined} aria-disabled={busy || undefined} aria-busy={busy || undefined}
         onClick={(event) => { if (busy) event.preventDefault(); }}>{busy ? busyLabel : submitLabel}</button>
       {/* Cancelar cannot abort the request: while busy it stays focusable but inert (`aria-disabled`, not `disabled`). */}
-      {onCancel ? <button type="button" className="ui-button" aria-disabled={busy || undefined} onClick={() => { if (!busy) onCancel(); }}>Cancelar</button> : null}
+      {onCancel ? <button type="button" className="ui-button ui-button--secondary" aria-disabled={busy || undefined} onClick={() => { if (!busy) onCancel(); }}>Cancelar</button> : null}
     </div>
   </form>;
 }
@@ -90,10 +90,10 @@ const authorOf = (comment: CommentResponse, people: People) => comment.authorIsF
   : comment.authorId === people.currentUserId ? "Vos" : people.names[comment.authorId] ?? "Integrante";
 const focusField = (form: HTMLElement | null) => form?.querySelector("textarea")?.focus();
 
-type ItemProps = { comment: CommentResponse; author: string; canEdit?: boolean; canDelete?: boolean; onDelete?: (commentId: string) => void; format: (iso: string) => string; likes: LikesController;
+type ItemProps = { comment: CommentResponse; author: string; /** Real name, only to draw the initials. */ name?: string; canEdit?: boolean; canDelete?: boolean; onDelete?: (commentId: string) => void; format: (iso: string) => string; likes: LikesController;
   update: (commentId: string, text: string) => Promise<TripResult<CommentResponse>>; onSaved: (comment: CommentResponse) => void };
 /** One comment with its inline edit: the draft (`edit:<id>`) outlives the component; the server decides who may edit. */
-export function CommentItem({ comment, author, canEdit = true, canDelete = false, onDelete, format, likes, update, onSaved }: ItemProps) {
+export function CommentItem({ comment, author, name = "", canEdit = true, canDelete = false, onDelete, format, likes, update, onSaved }: ItemProps) {
   const draft = useCommentDraft(`edit:${comment.id}`);
   const [editing, setEditing] = useState(draft.text !== undefined);
   const [saving, setSaving] = useState(false);
@@ -140,21 +140,21 @@ export function CommentItem({ comment, author, canEdit = true, canDelete = false
   const key = commentKey(comment.id);
   const state = likes.comment(comment.id);
   return <li className="comment-item" data-comment={comment.id}>
-    <p className="comment-author"><strong>{author}</strong> <time dateTime={comment.createdAt}>{format(comment.createdAt)}</time></p>
+    <p className="comment-author"><Avatar small name={name} /><strong>{author}</strong> <time dateTime={comment.createdAt}>{format(comment.createdAt)}</time></p>
     {editing ? <CommentComposer name={`comment-edit-${comment.id}`} label="Editar comentario" text={value} onText={draft.setText} onSubmit={() => void save()}
       submitLabel="Guardar" busyLabel="Guardando…" busy={saving} emptyHint="El comentario no puede quedar vacío." formRef={form} onCancel={close}>
       <MessageView message={message} />
     </CommentComposer> : <>
       <p className="comment-text">{comment.text}</p>
-      {canEdit || canDelete ? <div className="comment-actions">
-        {canEdit ? <button type="button" className="ui-button" ref={editButton} aria-label={`Editar comentario de ${author}`}
+      <div className="comment-actions comment-actions--item">
+        <LikeButton likeKey={key} state={state} busy={likes.busy(key)} disabled={likes.status !== "ready" || likes.blocked} notice={likes.notice(key)}
+          onToggle={() => void likes.toggle(key)} />
+        {canEdit ? <button type="button" className="ui-button ui-button--quiet" ref={editButton} aria-label={`Editar comentario de ${author}`}
           onClick={() => { focus.current = "field"; setEditing(true); }}>Editar</button> : null}
-        {canDelete ? <Button error aria-label={`Eliminar comentario de ${author}`}
+        {canDelete ? <Button variant="quiet" error aria-label={`Eliminar comentario de ${author}`}
           onClick={() => { draft.clear(); onDelete?.(comment.id); }}>Eliminar</Button> : null}
-      </div> : null}
+      </div>
     </>}
-    <LikeButton likeKey={key} state={state} busy={likes.busy(key)} disabled={likes.status !== "ready" || likes.blocked} notice={likes.notice(key)}
-      onToggle={() => void likes.toggle(key)} />
   </li>;
 }
 
@@ -340,9 +340,8 @@ export function CommentsPanel({ tripId, postId, comments, members, likes, format
     {list.kind === "ready" ? <>
       {updating ? <LoadingState label="Actualizando comentarios…" /> : null}
       {updateFailed ? <Feedback variant="error" role="status">{networkNotice(updateFailed.error, "No pudimos actualizar los comentarios.")} Lo que ya cargaste se conserva.</Feedback> : null}
-      <Button onClick={() => void reload()} disabled={updating}>Actualizar comentarios</Button>
       {list.items.length === 0 ? <p className="itinerary-secondary">Todavía no hay comentarios.</p> : <ul className="comment-list" aria-label="Comentarios">
-        {list.items.map((comment) => <CommentItem key={comment.id} comment={comment} author={authorOf(comment, people)} canEdit={canEditContent(people, comment.authorId, comment.authorIsFormerMember)}
+        {list.items.map((comment) => <CommentItem key={comment.id} comment={comment} author={authorOf(comment, people)} name={people.names[comment.authorId] ?? ""} canEdit={canEditContent(people, comment.authorId, comment.authorIsFormerMember)}
           canDelete={mayDelete(comment, people)} onDelete={askDelete} format={format} likes={likes} update={update} onSaved={saved} />)}
       </ul>}
       <MessageView message={removeNotice} />
@@ -350,13 +349,14 @@ export function CommentsPanel({ tripId, postId, comments, members, likes, format
         busyLabel="Publicando…" busy={creating} emptyHint="Escribí un comentario para poder publicarlo." formRef={form}>
         <MessageView message={message} />
       </CommentComposer>
+      <Button variant="quiet" className="comments-refresh" onClick={() => void reload()} disabled={updating}><Icon name="refresh" />Actualizar comentarios</Button>
     </> : null}
     <div className="members-dialog">
       <Modal isOpen={removeId !== undefined} closeOnEscape title="Eliminar comentario" onClose={closeDelete} loading={removing} error={removeError?.text}>
         <p>Se elimina el comentario y sus me gusta. No se puede deshacer.</p>
         {removeError?.login ? <Link to="/login">Iniciar sesión</Link> : null}
         <div className="trip-members-actions">
-          <button ref={cancelRef} className="ui-button" type="button" onClick={closeDelete}>Cancelar</button>
+          <button ref={cancelRef} className="ui-button ui-button--secondary" type="button" onClick={closeDelete}>Cancelar</button>
           <Button error onClick={() => void confirmDelete()}>Eliminar</Button>
         </div>
       </Modal>

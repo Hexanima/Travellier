@@ -52,7 +52,7 @@ describe("itinerario: tarjetas y filas", () => {
     expect(secondary).toContain("color: var(--ui-color-muted)");
   });
   it("título del evento 18/26/700 (16/24 bajo 360px), en tinta, con hover de marca y :disabled conservado", () => {
-    const heading = ruleBody(".itinerary-item-content h4");
+    const heading = ruleBody(".itinerary-item-content :is(h4, h5)");
     expect(heading).toContain("font-size: 1.125rem");
     expect(heading).toContain("line-height: 1.625rem");
     expect(heading).toContain("font-weight: 700");
@@ -62,7 +62,6 @@ describe("itinerario: tarjetas y filas", () => {
     expect(title).toContain(ink);
     expect(title).toContain("font-size: inherit");
     expect(title).toContain("font-weight: inherit");
-    expect(title).toContain("text-decoration: underline");
     expect(title).toContain("min-height: 44px");
     expect(ruleBody(".activity-title.ui-button:hover:not(:disabled), .transport-title.ui-button:hover:not(:disabled)")).toContain("color: var(--ui-color-brand)");
     expect(ruleBody(".activity-title.ui-button:disabled, .transport-title.ui-button:disabled, .activity-title.ui-button[aria-disabled=\"true\"], .transport-title.ui-button[aria-disabled=\"true\"]")).toContain("color: var(--ui-color-muted)");

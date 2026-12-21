@@ -167,21 +167,45 @@ describe("recuerdos de actividad y cadenas", () => {
     expect(hover).toContain("color: var(--ui-color-brand)");
     focus(ruleBody(".memory-tab.ui-button:focus-visible"));
   });
-  it("el recuerdo anterior es una fila compacta soft con texto de marca", () => {
+  it("el recuerdo anterior es una sola minitarjeta, sin un segundo recuadro alrededor", () => {
     const parent = ruleBody(".memory-parent");
-    expect(parent).toContain("min-height: 80px");
-    expect(parent).toContain("padding: 12px");
-    expect(parent).toContain("border-radius: var(--ui-radius-control)");
-    expect(parent).toContain("background: var(--ui-color-soft)");
+    expect(parent).not.toMatch(/padding|background|border/);
+    expect(ruleBody(".memory-parent-card")).toContain("background: var(--ui-color-soft)");
     expect(parent).toContain("color: var(--ui-color-brand)");
     focus(ruleBody(".memory-parent__excerpt:focus-visible"));
     const excerpt = ruleBody(".memory-parent__excerpt");
-    expect(excerpt).toContain("overflow: hidden");
-    expect(excerpt).toContain("text-overflow: ellipsis");
-    expect(excerpt).toContain("white-space: nowrap");
+    expect(excerpt).toContain("display: block");
+    expect(excerpt).toContain("min-width: 0");
+    expect(excerpt).toContain("text-decoration: none");
+    // El recorte lo hace la minitarjeta (dos lineas de texto), no una linea con elipsis.
+    expect(excerpt).not.toContain("white-space: nowrap");
   });
-  it("los comentarios van en tarjetas y las continuaciones como filas con divisor", () => {
-    expect(ruleBody(".comment-item")).toContain("border: 1px solid var(--ui-color-border)");
+  it("la minitarjeta del recuerdo del que viene lleva autor, texto en dos lineas y miniatura que no se encoge", () => {
+    const mini = ruleBody(".memory-parent-card");
+    expect(mini).toContain("display: flex");
+    expect(mini).toContain("gap: 12px");
+    expect(mini).toContain("min-width: 0");
+    expect(mini).toContain("border-radius: var(--ui-radius-control)");
+    expect(mini).toContain("background: var(--ui-color-soft)");
+    expect(ruleBody(".memory-parent-card__body")).toContain("min-width: 0");
+    const author = ruleBody(".memory-parent-card__author");
+    expect(author).toContain("color: var(--ui-color-muted)");
+    expect(author).toContain("font-size: .75rem");
+    expect(author).toContain("white-space: nowrap");
+    expect(author).toContain("text-overflow: ellipsis");
+    const text = ruleBody(".memory-parent-card__text");
+    expect(text).toContain("-webkit-line-clamp: 2");
+    expect(text).toContain("overflow: hidden");
+    expect(text).toContain("overflow-wrap: anywhere");
+    const thumb = ruleBody(".memory-parent-card__thumb");
+    expect(thumb).toContain("width: 56px");
+    expect(thumb).toContain("height: 56px");
+    expect(thumb).toContain("flex: none");
+    expect(thumb).toContain("object-fit: cover");
+    expect(thumb).toContain("border-radius: var(--ui-radius-control)");
+  });
+  it("los comentarios y las continuaciones van como filas con divisor", () => {
+    expect(ruleBody(".comment-item")).toContain("border-width: 0 0 1px");
     expect(ruleBody(".itinerary-posts > .itinerary-nested-post")).toContain("border-top: 1px solid var(--ui-color-border)");
   });
   it("los extractos largos no ensanchan la lista", () => {
@@ -192,6 +216,47 @@ describe("recuerdos de actividad y cadenas", () => {
     expect(summary).toContain("display: block");
     expect(summary).toContain("text-align: left");
     expect(summary).toContain("width: 100%");
+  });
+});
+
+describe("recuerdos: carrusel de fotos del detalle", () => {
+  it("el carril desplaza en horizontal con snapping contenido y foco visible", () => {
+    const body = ruleBody(".memory-photos__track");
+    expect(body).toContain("display: flex");
+    expect(body).toContain("overflow-x: auto");
+    expect(body).toContain("scroll-snap-type: x mandatory");
+    expect(body).toContain("overscroll-behavior-x: contain");
+    expect(body).toContain("gap: 12px");
+    expect(body).toContain("max-width: 100%");
+    expect(body).toContain("min-width: 0");
+    expect(ruleBody(".memory-photos")).toContain("min-width: 0");
+    expect(body).toContain("list-style: none");
+    focus(ruleBody(".memory-photos__track:focus-visible"));
+  });
+  it("cada foto se alinea al snap, ocupa el ancho visible y no ensancha la pantalla", () => {
+    const item = ruleBody(".memory-photos__item");
+    expect(item).toContain("scroll-snap-align: start");
+    expect(item).toContain("flex: 0 0 100%");
+    expect(item).toContain("min-width: 0");
+    const img = ruleBody(".memory-photos__item img");
+    expect(img).toContain("width: 100%");
+    expect(img).toContain("height: 240px");
+    expect(img).toContain("object-fit: cover");
+    expect(img).toContain("border-radius: var(--ui-radius-control)");
+    expect(img).toContain("background: var(--ui-color-soft)");
+  });
+  it("la sección deja el ritmo de 16px antes de las pestañas, con token de espaciado", () => {
+    const body = ruleBody(".memory-photos");
+    expect(body).toContain("margin-bottom: var(--ui-space-4)");
+    expect(body).not.toMatch(/margin-bottom:\s*\d/);
+  });
+  it("la foto fallida conserva la altura del marco y su boton mide 44px", () => {
+    const failed = ruleBody(".memory-photos__failed");
+    expect(failed).toContain("height: 240px");
+    expect(failed).toContain("background: var(--ui-color-soft)");
+    expect(failed).toContain("border-radius: var(--ui-radius-control)");
+    expect(ruleBody(".memory-photos__failed button")).toContain("min-height: 44px");
+    focus(ruleBody(".memory-photos__failed button:focus-visible"));
   });
 });
 
@@ -213,5 +278,96 @@ describe("recuerdos: invariantes", () => {
       expect(line).toContain("outline: 3px solid var(--ui-color-focus)");
       expect(line).toContain("outline-offset: 3px");
     }
+  });
+});
+
+describe("recuerdos: tarjeta del diario (T155)", () => {
+  it("la tarjeta es surface con 16px internos, radio de tarjeta y no desborda", () => {
+    const card = ruleBody(".memories-list > .memory-card");
+    expect(card).toContain("position: relative");
+    expect(card).toContain("padding: 16px");
+    expect(card).toContain("border: 1px solid var(--ui-color-border)");
+    expect(card).toContain("border-radius: var(--ui-radius-card)");
+    expect(card).toContain("background: var(--ui-color-surface)");
+    expect(card).toContain("min-width: 0");
+    expect(card).toContain("overflow: hidden");
+    expect(ruleBody(".itinerary-posts.memories-list")).toContain("gap: 12px");
+  });
+  it("el chip de actividad es chico, atenuado y de una linea", () => {
+    const chip = ruleBody(".memory-card__activity");
+    expect(chip).toContain("font-size: .75rem");
+    expect(chip).toContain("line-height: 1.125rem");
+    expect(chip).toContain("color: var(--ui-color-muted)");
+    expect(chip).toContain("overflow: hidden");
+    expect(chip).toContain("text-overflow: ellipsis");
+    expect(chip).toContain("white-space: nowrap");
+  });
+  it("la portada mide 240px y llega al borde horizontal de la tarjeta, igual que la fallida", () => {
+    expect(ruleBody(".memory-card__cover")).toContain("margin-inline: -16px");
+    const img = ruleBody(".memory-card__cover img");
+    expect(img).toContain("width: 100%");
+    expect(img).toContain("height: 240px");
+    expect(img).toContain("object-fit: cover");
+    expect(img).toContain("background: var(--ui-color-soft)");
+    const failed = ruleBody(".memory-card__failed");
+    expect(failed).toContain("height: 240px");
+    expect(failed).toContain("margin-inline: -16px");
+    expect(failed).toContain("background: var(--ui-color-soft)");
+    expect(failed).toContain("color: var(--ui-color-muted)");
+  });
+  it("la descripcion se recorta en dos lineas por CSS y el degradado es decorativo", () => {
+    const text = ruleBody(".memory-card__text");
+    expect(text).toContain("display: -webkit-box");
+    expect(text).toContain("-webkit-box-orient: vertical");
+    expect(text).toContain("-webkit-line-clamp: 2");
+    expect(text).toContain("overflow: hidden");
+    expect(text).toContain("line-height: 1.5rem");
+    const excerpt = ruleBody(".memory-card__excerpt");
+    expect(excerpt).toContain("position: relative");
+    // Sin alto reservado: el degradado solo se dibuja cuando el texto no entra (MemoryExcerpt).
+    expect(excerpt).not.toContain("min-height");
+    const fade = ruleBody(".memory-card__fade");
+    expect(fade).toContain("position: absolute");
+    expect(fade).toContain("pointer-events: none");
+    expect(fade).toContain("linear-gradient(to bottom, transparent, var(--ui-color-surface))");
+  });
+  it("el enlace es hijo directo de la tarjeta y cubre su area entera, sin ancestro posicionado en el medio; Editar queda por encima", () => {
+    // `inset: 0` se resuelve contra el ancestro posicionado mas cercano: el overlay tiene que colgar de .memory-card, no del extracto recortado.
+    const overlay = ".memory-card > .memory-card__link";
+    expect(css).toContain(`\n${overlay} {`);
+    const link = ruleBody(overlay);
+    expect(link).toContain("position: absolute");
+    expect(link).toContain("inset: 0");
+    expect(link).toContain("color: inherit");
+    expect(link).toContain("text-decoration: none");
+    expect(ruleBody(".memories-list > .memory-card")).toContain("position: relative");
+    // Ninguna regla del enlace admite otro padre que la tarjeta: asi no reaparece un contenedor posicionado (o con overflow) en el medio.
+    const selectors = css.split("\n").filter((line) => /\.memory-card__link(?![-\w])/.test(line) && line.includes(" {"))
+      .map((line) => line.slice(0, line.indexOf(" {")).trim());
+    expect(selectors.length).toBeGreaterThan(1);
+    for (const selector of selectors) expect(selector).toMatch(/^\.memory-card > \.memory-card__link(:[a-z-]+)?$/);
+    // El nombre accesible ya no lo da el texto del extracto: viaja en una etiqueta propia, oculta visualmente.
+    const label = ruleBody(".memory-card__link-label");
+    expect(label).toContain("position: absolute");
+    expect(label).toContain("clip-path: inset(50%)");
+    expect(label).not.toContain("display: none");
+    const edit = ruleBody(".memory-card .trips-settings-link");
+    expect(edit).toContain("position: relative");
+    expect(edit).toContain("z-index: 1");
+    focus(ruleBody(".memory-card > .memory-card__link:focus-visible"));
+  });
+  it("fecha y contadores comparten la fila final, atenuados y envolviendo en pantallas angostas", () => {
+    const meta = ruleBody(".memory-card__meta");
+    expect(meta).toContain("display: flex");
+    expect(meta).toContain("flex-wrap: wrap");
+    expect(meta).toContain("gap: 12px");
+    expect(meta).toContain("min-width: 0");
+    const counters = ruleBody(".memory-card__counters");
+    expect(counters).toContain("display: flex");
+    expect(counters).toContain("flex-wrap: wrap");
+    expect(counters).toContain("gap: 12px");
+    const counter = ruleBody(".memory-card__counter");
+    expect(counter).toContain("color: var(--ui-color-muted)");
+    expect(counter).toContain("font-size: .75rem");
   });
 });

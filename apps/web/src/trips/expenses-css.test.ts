@@ -20,7 +20,7 @@ const mediaBlock = (query: string) => {
   return end < 0 ? rest : rest.slice(0, end);
 };
 const rules = () => Array.from(css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/^([^{}@\n][^{}]*)\{([^}]*)\}/gm)).map((match) => ({ selectors: (match[1] ?? "").split(",").map((item) => item.trim()), body: match[2] ?? "" }));
-const scopes = [".trip-balance", ".expense-split", ".post-composer", ".itinerary-trip-expenses", ".itinerary-outside-expenses"];
+const scopes = [".trip-balance", ".expense-split", ".post-composer", ".trip-expense", ".trip-expenses", ".balance-mode"];
 
 describe("balance: tarjetas por moneda, saldos y compensaciones", () => {
   it("cada moneda es una tarjeta surface con borde 1px, radio de tarjeta, padding 16 y gap 12", () => {
@@ -66,13 +66,13 @@ describe("balance: tarjetas por moneda, saldos y compensaciones", () => {
     expect(css).not.toContain(".trip-balance .trips-empty a {");
   });
   it("el enlace «Configurar modo de gastos» del balance llega a 44px", () => {
-    const body = ruleBody(".trip-balance .balance-refresh .trips-settings-link");
+    const body = ruleBody(".balance-mode .trips-settings-link");
     expect(body).toContain("display: inline-flex");
     expect(body).toContain("align-items: center");
     expect(body).toContain("min-height: 44px");
   });
-  it("«Actualizar balance» queda alineado al inicio", () => {
-    const body = ruleBody(".trip-balance .balance-refresh");
+  it("el modo de gastos queda alineado al inicio", () => {
+    const body = ruleBody(".balance-mode");
     expect(body).toContain("justify-items: start");
   });
 });
@@ -142,14 +142,9 @@ describe("bloque de gasto del compositor y listado de gastos", () => {
   it("cada fecha del gasto es inline-block", () => {
     expect(ruleBody(".expense-date")).toContain("display: inline-block");
   });
-  it("el botón de gastos fuera del itinerario se alinea a la izquierda sin cambiar sus colores", () => {
-    const body = ruleBody(".itinerary-trip-expenses .ui-button");
-    expect(body).toContain("justify-self: start");
-    expect(body).toContain("justify-content: flex-start");
-    expect(body).not.toMatch(/(^|[\s;])(background|color)\s*:/);
-  });
-  it("cada gasto fuera del itinerario va separado por un divisor", () => {
-    expect(ruleBody("section.itinerary-outside-expenses .itinerary-outside-expenses__item")).toContain("border-top: 1px solid var(--ui-color-border)");
+  it("cada gasto es un enlace de 44px con el importe en cifras tabulares", () => {
+    expect(ruleBody(".trip-expense")).toContain("min-height: 44px");
+    expect(ruleBody(".trip-expense__amount")).toContain("font-variant-numeric: tabular-nums");
   });
 });
 
@@ -203,9 +198,5 @@ describe("imports de expenses.css y especificidad", () => {
     for (const file of ["./ExpenseForm.tsx", "./ExpenseSplitForm.tsx", "./PostComposer.tsx", "./TripBalanceScreen.tsx", "./TripItineraryScreen.tsx"]) {
       expect(sourceOf(file), file).toContain('import "./expenses.css";');
     }
-  });
-  it("la regla del item fuera del itinerario supera la especificidad (0,2,0) de .itinerary-posts > .itinerary-nested-post", () => {
-    expect(ruleBody("section.itinerary-outside-expenses .itinerary-outside-expenses__item")).toContain("display: grid");
-    expect(css).not.toMatch(/^\.itinerary-outside-expenses \.itinerary-outside-expenses__item/m);
   });
 });

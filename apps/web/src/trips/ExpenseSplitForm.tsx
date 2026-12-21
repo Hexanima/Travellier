@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { networkNotice } from "../api/index.js";
 import { Button, Feedback, LoadingState } from "../components/index.js";
 import { formatCents } from "./expense-format.js";
 import { blockedMessage, canPropose, checkSplit, commitSplit, formerLabels, includeAll, includeMember, newRowKey, percentNote, proposeShares, savedSplit, splitTotals,
-  type ListErrors, type PaymentRow, type RowErrors, type SectionCheck, type ShareRow, type ShareUnit, type SplitTotals } from "./expense-split.js";
+  type ListErrors, type PaymentRow, type RowErrors, type SectionCheck, type ShareRow, type ShareUnit, type SplitDraft, type SplitTotals } from "./expense-split.js";
 import { authorLabel, loadPeople, type PhotoPeople } from "./photo-people.js";
 import { draftKeyFor, setSplit, type PostDraft } from "./post-draft.js";
 import type { TripFailure } from "./trip-management-api.js";
@@ -88,19 +88,22 @@ function Shell({ posts, members, tripId, postId, draft, commit, setReturned, com
       </div> : null}
       {load.kind === "ready" && totals && !totals.ok ? <div className="trips-state"><Feedback variant="error">{blockedMessage}</Feedback></div> : null}
       {load.kind === "ready" && totals?.ok
-        ? <Editor draft={draft} commit={commit} saved={load.saved} people={load.people} totals={totals.totals} entry={entry} leaving={leaving} back={back} />
+        ? <SplitEditor split={draft.extras.split} onAccept={(split) => { commit(setSplit(draft, split)); back(); }} saved={load.saved} people={load.people} totals={totals.totals} entry={entry} leaving={leaving} back={back} />
         : <Button variant="secondary" onClick={back}>Cancelar</Button>}
     </div>
   </main>;
 }
 
-type EditorProps = { draft: PostDraft; commit: (draft: PostDraft) => void; saved?: SavedExpenseView; people: PhotoPeople; totals: SplitTotals; entry: EntryState;
-  leaving: { current: boolean }; back: () => void };
+type EditorProps = { split: SplitDraft; onAccept: (split: SplitDraft) => void; saved?: Pick<SavedExpenseView, "payments" | "shares">; people: PhotoPeople; totals: SplitTotals; entry?: EntryState;
+  leaving: { current: boolean }; back: () => void;
+  /** Where the split is saved on the spot (a lodging) instead of travelling with a memory. */
+  direct?: { saving: boolean; error?: string; exitRef: RefObject<(() => void) | null> } };
 
-function Editor({ draft, commit, saved, people, totals, entry, leaving, back }: EditorProps) {
+/** Payments and shares of something with a total: the expense of a memory or a place to stay. */
+export function SplitEditor({ split, onAccept, saved, people, totals, entry = null, leaving, back, direct }: EditorProps) {
   const currentIds = useMemo(() => [...people.names.keys()], [people]);
   const [initial] = useState(() => {
-    const stored = savedSplit(saved), split = draft.extras.split;
+    const stored = savedSplit(saved);
     const proposed = canPropose(saved, split);
     return { payments: split.payments ?? stored.payments, shares: split.shares ?? (proposed ? proposeShares(currentIds) : stored.shares), proposed };
   });
@@ -171,8 +174,7 @@ function Editor({ draft, commit, saved, people, totals, entry, leaving, back }: 
       if (first) focus(first.key);
       return;
     }
-    commit(setSplit(draft, commitSplit({ payments, shares }, saved)));
-    back();
+    onAccept(commitSplit({ payments, shares }, saved));
   };
 
   const errorCount = Object.keys(serverErrors).length;
@@ -186,7 +188,7 @@ function Editor({ draft, commit, saved, people, totals, entry, leaving, back }: 
   const aria = (key: string, text?: string) => ({ "aria-invalid": text ? true : undefined, "aria-describedby": text ? `split-error-${key}` : undefined });
 
   return <form ref={formRef} className="activity-form expense-split" onSubmit={accept} noValidate>
-    <p className="itinerary-secondary expense-split__total">Total del gasto: {total}</p>
+    <p className="itinerary-secondary expense-split__total">{direct ? "Total" : "Total del gasto"}: {total}</p>
     <section data-section="payments" aria-labelledby="split-payments-title" className="post-expense-section">
       <h2 id="split-payments-title">Pagos realizados</h2>
       <p className="itinerary-secondary">Cargá lo que cada persona puso, por monto o porcentaje del total. Puede haber varios pagos de la misma persona.</p>
@@ -216,7 +218,7 @@ function Editor({ draft, commit, saved, people, totals, entry, leaving, back }: 
     </section>
     <section data-section="shares" aria-labelledby="split-shares-title" className="post-expense-section">
       <h2 id="split-shares-title" data-focus="shares-title" tabIndex={-1}>Reparto acordado</h2>
-      {initial.proposed ? <p className="itinerary-secondary">Propuesta sin confirmar: el resto se reparte en partes iguales entre los integrantes. Se guarda recién cuando aceptás y guardás el recuerdo.</p> : null}
+      {initial.proposed ? <p className="itinerary-secondary">Propuesta sin confirmar: el resto se reparte en partes iguales entre los integrantes. {direct ? "Se guarda recién cuando aceptás." : "Se guarda recién cuando aceptás y guardás el recuerdo."}</p> : null}
       <ul className="split-rows">
         {shares.map((row) => {
           const text = errorOf(row.key, check.shares), name = label(row.userId), isFormer = former.has(row.userId), rest = check.shares.remainderCents?.[row.key];
@@ -249,10 +251,11 @@ function Editor({ draft, commit, saved, people, totals, entry, leaving, back }: 
       {check.incomplete.shares?.map((text) => <p key={text} className="itinerary-secondary">{text}</p>)}
     </section>
     {showAlert ? <p className="ui-field__error" role="alert" data-focus="alert" tabIndex={-1}>{submitted && !check.valid ? alertMessage : serverAlertMessage}</p> : null}
-    <Button type="submit">Aceptar</Button>
-    <Button variant="secondary" onClick={back}>Cancelar</Button>
+    {direct?.error ? <Feedback variant="error">{direct.error}</Feedback> : null}
+    <Button type="submit" loading={direct?.saving}>{direct ? "Guardar pagos y reparto" : "Aceptar"}</Button>
+    <Button variant="secondary" disabled={direct?.saving} onClick={back}>Cancelar</Button>
     {/* The native back press is the same exit as «Cancelar»: with changes it asks before losing them. Compared against what was loaded, not against an empty split. */}
     <DiscardChangesModal dirty={JSON.stringify({ payments, shares }) !== JSON.stringify({ payments: initial.payments, shares: initial.shares })}
-      message="Si salís ahora, vas a perder los cambios del reparto." onDiscard={back} />
+      message="Si salís ahora, vas a perder los cambios del reparto." onDiscard={back} {...(direct ? { saving: direct.saving, exitRef: direct.exitRef } : {})} />
   </form>;
 }

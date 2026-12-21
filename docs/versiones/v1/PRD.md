@@ -10,6 +10,8 @@
 
 **Cambios aprobados · 2026-11-12:** al resolver `docs/REVISION_PENDIENTE.md`, el usuario define contenido mínimo, límites, edición por autor y eliminación de recuerdos y comentarios (§3.6), conversión de fotos (§3.7), validación de importes, modo de gastos solo para admins y quitar el gasto (§3.2, §3.3, §3.8), fin del viaje sin vuelta y listado (§3.2), día inicial y botón Atrás (§3.4), tarjeta de lugar sin mapa embebido (§3.6), avisos nuevos y retención (§7) y la exportación de transportes al calendario (§7). Estas decisiones no acreditan implementación.
 
+**Cambios aprobados · 2026-12-20:** tras la auditoría de la interfaz, el usuario autoriza corregir también el diseño aprobado: navegación principal inferior, quién va a cada actividad, autor y tarjetas del diario, orden de Mis viajes, resúmenes de transportes y textos de los avisos (§3.4 «Navegación visual acordada», §3.6 y §7). No acredita verificación en dispositivos reales.
+
 **Referencia de diseño aprobada:** [prototipo navegable](../../../design/prototype/README.md), conservado en `design/prototype/public/`. El usuario aprobó su identidad azul y los flujos explorables el 2026-10-11. La [evaluación contra este PRD](../../../design/prototype/PRD-AUDIT.md) distingue cobertura, diferencias observadas y servicios simulados; la aprobación visual no acredita cumplimiento total ni implementación productiva. Se mantiene este PRD y el original, sin nuevas copias de versión.
 
 ## Tabla de contenidos
@@ -83,14 +85,9 @@ Un **Trip** es el objeto raíz que agrupa todo: transporte, itinerario, activida
 - El usuario crea un Trip con: nombre, destino principal, descripción opcional.
 - Las fechas **no se ingresan manualmente** — se derivan automáticamente de la configuración del transporte (ver sección 3.3).
 
-#### Visibilidad
-
-| Modo | Descripción |
-|---|---|
-| Privado (default) | Solo accesible por invitación |
-| Público | Visible y joineable sin invitación |
-
 #### Invitación
+
+Todos los viajes son privados: solo se entra con el código o el link de invitación. No hay viajes públicos ni buscador; para quien no es integrante, el viaje no existe. Los totales por persona cuentan a los integrantes, así que unirse es siempre por invitación de alguien del grupo.
 
 - **Código corto** (estilo lobby de juego, ej: `VIAJE-X7K2`) — se comparte manualmente, el usuario lo ingresa en la app.
 - **Link de invitación** — URL que apunta a la API (`https://api.tuapp.com/invite/:code`), se puede compartir por cualquier medio (WhatsApp, etc.).
@@ -274,7 +271,14 @@ Cada día muestra:
 
 #### Navegación visual acordada
 
-- **Itinerario / Diario / Grupo** son pestañas del mismo Trip, con cabecera y selección consistentes, no páginas de listado independientes. Diario conserva sus pestañas **Posts / Fotos** al cambiar entre ambas.
+- **Itinerario / Diario / Grupo** son pestañas del mismo Trip, con cabecera y selección consistentes, no páginas de listado independientes. Diario conserva sus pestañas **Recuerdos / Fotos** al cambiar entre ambas. En los textos de la app un post se llama siempre «recuerdo» y el que nace de otro, «continuación».
+- **Viajes / Avisos / Perfil** forman la barra inferior, visible solo en esas tres pantallas; dentro de un viaje mandan sus propias pestañas. «Cerrar sesión» está en Perfil. Avisos muestra un punto cuando hay alguno posterior al último visto por esa cuenta en ese dispositivo; abrirlos lo apaga y no cambia participaciones ni la marca «Modificado».
+- Mis viajes ordena los activos: primero los que ya empezaron (con el distintivo «En curso»), después los próximos por fecha y al final los que no tienen fechas. Los finalizados van del más reciente al más antiguo.
+- El itinerario muestra primero el destino, los días y los planes, con el total gastado cada día; el calendario y la exportación van después.
+- **Gastos** reúne en una sola pantalla, en ambos modos, el total del viaje por moneda, todos los gastos (también los de fuera del itinerario) y el transporte. El total es el de todo el grupo: los gastos, las estadías y el costo por persona de cada transporte multiplicado por los integrantes actuales, porque el grupo viaja junto. Se muestra aunque solo haya transportes, sin convertir monedas. En modo balance agrega saldos, compensaciones y gastos por completar. Se abre desde el itinerario, que no repite esos totales; tampoco los repite Destinos y transportes, donde cada tramo muestra su costo.
+- Cada actividad muestra quiénes van («Voy»), en el itinerario y en su detalle. No se listan las respuestas «No voy» ni «Sin responder» de otras personas.
+- El diario es una lista de tarjetas con autor, fecha, actividad, primera foto, dos líneas de texto y contadores de me gusta, comentarios y continuaciones; una continuación incluye la miniatura de su recuerdo anterior. La tarjeta entera abre el detalle, donde están todas las fotos en un carrusel, el gasto, los vínculos y las acciones; solo ahí la miniatura lleva al recuerdo anterior.
+- Destinos, transportes y estadía muestra cada tramo y la estadía resumidos y abre su formulario al agregar o editar.
 - Los detalles y formularios se abren fuera de las pestañas. Volver restaura el origen, destino, día, pestaña y posición de lectura; volver desde las pestañas raíz sale a Mis viajes.
 - Cambiar de día en el itinerario conserva el scroll del contenido y de la tira de fechas. Elegir nuevamente el mismo día no reinicia la vista.
 - Al abrir el itinerario se muestra el día de hoy si pertenece al viaje; si no, su primer día.
@@ -393,7 +397,7 @@ La actividad permanece visible aunque nadie siga participando. Quien fue desvinc
 - Se eliminan únicamente las participaciones de esa actividad. No se elimina otro plan ni se reasigna automáticamente a sus participantes.
 - Cambiar la propia participación no equivale a eliminar la actividad; quedarse sin participantes tampoco la elimina.
 - La operación se serializa con cambios de participación, horarios, itinerario y eliminación del Trip.
-- Solo los miembros actuales pueden crear, consultar, editar o eliminar actividades, incluso en Trips públicos.
+- Solo los miembros actuales pueden crear, consultar, editar o eliminar actividades.
 
 ---
 
@@ -457,7 +461,7 @@ Dentro de cada día del itinerario se muestran:
 2. Posts independientes publicados ese día, ordenados cronológicamente, siempre que el día exista en el itinerario.
 3. En días de tránsito: recuerdos del transporte correspondiente. El detalle del transporte permite consultar todos sus recuerdos, incluidos los publicados después.
 
-El diario es la vista completa de publicaciones; el itinerario es una proyección de planes y recuerdos. Los gastos se atribuyen al día de la actividad vinculada, incluida la actividad raíz de una cadena. Sin actividad, se atribuyen al día de publicación. La fecha original del post no cambia; el registro de gastos distingue fecha del gasto y publicación cuando difieren. Los gastos fuera del itinerario permanecen consultables desde el resumen del Trip. Cambiar o eliminar la actividad raíz recalcula esta proyección, sin modificar los importes ni la fecha original del post.
+El diario es la vista completa de publicaciones; el itinerario es una proyección de planes y recuerdos. Los gastos se atribuyen al día de la actividad vinculada, incluida la actividad raíz de una cadena. Sin actividad, se atribuyen al día de publicación. La fecha original del post no cambia; el registro de gastos distingue fecha del gasto y publicación cuando difieren. Los gastos fuera del itinerario permanecen consultables desde **Gastos**. Cambiar o eliminar la actividad raíz recalcula esta proyección, sin modificar los importes ni la fecha original del post.
 
 ---
 
@@ -503,7 +507,15 @@ Los pagos y partes de quien salió o fue expulsado se conservan a su nombre, ide
 
 #### Costo de transportes
 
-El resumen del Trip muestra el costo por persona de cada transporte (`costPerPerson`) como referencia de planificación. No es un gasto de un post ni entra en el balance. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
+La pantalla **Gastos** muestra el costo del transporte para todo el grupo (`costPerPerson` por los integrantes actuales) y lo suma al total del viaje. No es un gasto de un post ni entra en el balance entre personas. Cada transporte indica la moneda de su costo (`costCurrency`); un mismo Trip puede combinar monedas distintas. El resumen totaliza por moneda, sin conversiones ni suma de monedas distintas. Los costos registrados antes sin moneda se muestran como «moneda sin indicar», sin inventarla ni sumarlos, hasta que se edite el transporte.
+
+#### Estadía
+
+Cada destino puede tener **una sola estadía**, opcional, con nombre y, si se quiere, link de Maps y precio con moneda. Cambiar de lugar durante el viaje es otro destino (aunque sea la misma ciudad), con su propia estadía y sus propios traslados entre un lugar y otro.
+
+Al cargar el precio solo se elige cómo se cobra: **total**, **por persona**, **por noche** o **por persona y noche**. Las personas y las noches se calculan solas y no se preguntan: son los integrantes actuales y las noches locales entre la llegada al destino y la salida, y cambian si cambia el grupo o un transporte. Si falta la llegada o la salida, el precio se conserva y el total queda pendiente, sin inventarlo.
+
+Cualquier integrante la agrega, edita o elimina. Su total suma al **Total del viaje** en los dos modos. En modo balance se registra además quién pagó y el reparto, con las mismas reglas que los gastos, y entra en saldos y compensaciones; si falta un dato aparece en «Gastos por completar». No pertenece a un recuerdo ni modifica las fechas del viaje. Un destino con estadía no se puede eliminar.
 
 #### Modos (configurables por Trip)
 
@@ -515,7 +527,7 @@ El resumen del Trip muestra el costo por persona de cada transporte (`costPerPer
 **Modo balance**
 - Además del registro, el sistema calcula quién le debe cuánto a quién.
 - Se puede activar en cualquier momento sin perder los registros anteriores.
-- Vista de resumen de balance accesible desde el Trip.
+- El balance se ve en la pantalla **Gastos** del Trip.
 - Las compensaciones sugeridas comparan pagos realizados con partes acordadas, por moneda. Se muestran como «persona A le debe a persona B», sin ejecutar transferencias ni marcar cobros realizados. Los registros anteriores que no tengan moneda, pagos o reparto completos aparecen como gastos por completar.
 
 ---
@@ -562,7 +574,6 @@ Todas las colecciones usan `_id: ObjectId` generado por MongoDB como identificad
   _id: ObjectId,
   name: String,
   description: String,    // null si no tiene
-  visibility: String,     // "private" | "public"
   inviteCode: String,     // único, index (ej: "VIAJE-X7K2")
   expenseMode: String,    // "register" | "balance"
   createdBy: ObjectId,    // ref: users — quién creó el Trip (histórico)
@@ -627,6 +638,27 @@ Un transporte por segmento (ida o vuelta) por destino.
   // bus_long:   { company, terminal }
   // flight:     { flightNumber, airline }
   // car | other: {}
+}
+```
+
+---
+
+### Colección: `lodgings`
+
+```js
+{
+  _id: ObjectId,
+  tripId: ObjectId,
+  destinationId: ObjectId,
+  name: String,              // hasta 120 caracteres
+  price: Number | null,      // sin precio, currency es null
+  currency: "ARS" | "EUR" | "USD" | null,
+  priceBasis: String,        // "total" | "per_person" | "per_night" | "per_person_night"
+  mapsUrl: String | null,
+  timeZone: String,          // zona local de quien la cargó, para contar noches
+  payments: Array,           // mismas reglas que postExpenses
+  shares: Array,
+  createdAt: Date
 }
 ```
 
@@ -813,10 +845,11 @@ Cada usuario aparece como máximo una vez en `shares`; puede tener varios pagos.
 ```
 users:                  { email: 1 } unique
 refreshTokens:          { token: 1 }, { userId: 1 }, { expiresAt: 1 } (TTL)
-trips:                  { inviteCode: 1 } unique, { visibility: 1 }
+trips:                  { inviteCode: 1 } unique
 tripMembers:            { tripId: 1, userId: 1 } unique, { userId: 1 }
 destinations:           { tripId: 1, order: 1 }
 transports:             { tripId: 1 }, { destinationId: 1 }
+lodgings:               { tripId: 1, destinationId: 1 } unique
 itineraryDays:          { tripId: 1, order: 1 }
 activities:             { tripId: 1 }, { dayId: 1 }
 activityParticipations: { activityId: 1, userId: 1 } unique, { tripId: 1, userId: 1, status: 1 }
@@ -936,7 +969,7 @@ Integradas con el ciclo de vida del Trip. Eventos que disparan notificación a l
 - Transferencia de titularidad (solo al nuevo titular).
 - Nuevo comentario en un post.
 
-Los textos del push y del centro de avisos de la app son los mismos. Los avisos se conservan 90 días y luego se eliminan. Un aviso que la app no reconoce se omite sin impedir mostrar los demás.
+El push y el centro de avisos informan los mismos eventos. El push usa un texto genérico, sin nombres ni contenido; el centro de avisos agrega el viaje, la persona y la actividad o el recuerdo con lo que esa persona puede leer en ese momento, y conserva el texto genérico si no puede leerlo. Los avisos se conservan 90 días y luego se eliminan. Un aviso que la app no reconoce se omite sin impedir mostrar los demás.
 
 Implementación: AWS SNS o un servicio de push (Firebase Cloud Messaging) invocado desde Lambda al ocurrir cada evento.
 
@@ -990,13 +1023,13 @@ El archivo `.ics` se guarda o comparte desde el dispositivo. Un archivo `.ics` y
 | AUTH-01 | Registrarse solo requiere email y contraseña; la cuenta puede iniciar sesión y usar la app sin verificar el correo. |
 | NOT-01 | Se notifican nuevas actividades y ediciones. Cada afectado por una desvinculación automática recibe el nuevo horario, los planes incompatibles y el motivo; no se notifica como desvinculado a quien conservó su participación. |
 | CAL-01 | Los eventos nativos vinculados se actualizan sin duplicar cuando cambia el plan; un archivo ICS descargado requiere nueva exportación/importación y no se anuncia como actualizado automáticamente. |
-| NAV-01 | Itinerario, Diario y Grupo comparten cabecera y pestañas; Diario conserva Posts/Fotos en ambos listados. Los detalles vuelven a su origen y las pestañas raíz salen a Mis viajes. |
+| NAV-01 | Itinerario, Diario y Grupo comparten cabecera y pestañas; Diario conserva Recuerdos/Fotos en ambos listados. Los detalles vuelven a su origen y las pestañas raíz salen a Mis viajes. |
 | NAV-02 | Cambiar de día mantiene el scroll del itinerario y de la tira de fechas; pulsar el día seleccionado no reinicia la vista. |
 | NAV-03 | El banner abre destinos ordenados con fechas/horarios derivados. Elegir uno lleva a su primer día; una fecha compartida conserva el destino elegido. Cerrar no cambia día ni scroll. |
 | NAV-04 | Un destino con transportes incompletos indica qué falta, sin inventar fechas ni habilitar un salto no disponible. |
 | POST-01 | El compositor tiene un solo Vincular a → Post / Actividad; esta última permite crear una espontánea. Un hijo solo apunta a su padre inmediato, admite ramas y no permite ciclos. |
 | POST-02 | Publicación automática e inmutable al editar; Diario y Fotos muestran lo más reciente primero y permiten publicar fuera del viaje sin ampliar el itinerario. |
-| POST-03 | Confirmar se hace al final del compositor, sin revisión intermedia; volver o un error conserva el borrador. Posts/Fotos del diario tienen acceso flotante a crear un recuerdo. |
+| POST-03 | Confirmar se hace al final del compositor, sin revisión intermedia; volver o un error conserva el borrador. Recuerdos/Fotos del diario tienen acceso flotante a crear un recuerdo. |
 | POST-04 | Los recuerdos de actividad y sus descendientes se proyectan bajo su actividad raíz, aunque se publiquen después. Solo los independientes se proyectan por publicación; el diario reúne todos. |
 | FOTO-01 | El detalle de actividad permite recorrer Recuerdos/Fotos de su cadena raíz y abrir el post de origen; la galería del Trip reúne fotos de posts, sin álbum independiente. |
 | FOTO-02 | La grid de Fotos alinea los elementos arriba y conserva filas de igual altura aun con títulos de varias líneas. |

@@ -33,6 +33,7 @@ const createScope = (database: Db, tripId: ObjectId, session: ClientSession): Tr
     },
     listUserParticipations: store.listUserParticipations,
     findParticipation: store.findParticipation,
+    listGoing: store.listGoing,
     save: store.save,
   };
 };

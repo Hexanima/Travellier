@@ -41,7 +41,7 @@ async function render(path: Entry | Entry[] = `/trips/${tripId}/memories/new`, o
   // Slice 10:00-18:00Z (07:00-15:00 in Buenos Aires) and the activities Paseo por el centro (12Z) and Visita al museo (14Z).
   const itineraryGet = overrides.itineraryGet ?? vi.fn().mockResolvedValue({ ok: true, value: itineraryFixture() });
   const itinerary = { get: itineraryGet };
-  const list = overrides.list ?? vi.fn().mockResolvedValue({ ok: true, value: [saved(), saved({ id: otherPostId, description: "Otro recuerdo" })] });
+  const list = overrides.list ?? vi.fn().mockResolvedValue({ ok: true, value: [saved(), saved({ id: otherPostId, description: "Tarde en el lago" })] });
   const picker = <PostLinkPicker posts={{ list, get: vi.fn() }} itinerary={{ get: vi.fn().mockResolvedValue(itineraryResult) }} timeZone="America/Argentina/Buenos_Aires" spontaneousActivity />;
   const subform = <SpontaneousActivityForm itinerary={itinerary} timeZone="America/Argentina/Buenos_Aires" />;
   const create = overrides.create ?? vi.fn().mockResolvedValue({ ok: true, value: saved() });
@@ -315,7 +315,7 @@ describe("PostComposer (edit)", () => {
 const radio = (container: ParentNode, label: string) => Array.from(container.querySelectorAll("label")).find((item) => item.textContent?.trim().startsWith(label))?.querySelector('input[type="radio"]') as HTMLInputElement | undefined;
 const alerts = (container: HTMLElement) => Array.from(container.querySelectorAll('[role="alert"]'));
 const linkButton = (container: HTMLElement) => button(container, "Vincular a")!;
-async function chooseLink(container: HTMLElement, kind: "Post" | "Actividad" | "Sin vínculo", option?: string) {
+async function chooseLink(container: HTMLElement, kind: "Otro recuerdo" | "Actividad" | "Sin vínculo", option?: string) {
   await click(linkButton(container)); await click(radio(container, kind));
   if (option) await click(radio(container, option));
   await click(button(container, "Aceptar"));
@@ -355,15 +355,15 @@ describe("PostComposer (link)", () => {
   it("returns focusing the Vincular a button, announcing the result and showing the summary", async () => {
     const { container } = await render();
     await field(container, "description", "Hola");
-    await chooseLink(container, "Post", "Otro recuerdo");
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago");
     expect(document.activeElement).toBe(linkButton(container));
-    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Otro recuerdo");
-    expect(Array.from(container.querySelectorAll('[role="status"]')).some((item) => item.textContent?.includes("Vínculo actualizado: Recuerdo: Otro recuerdo."))).toBe(true);
+    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Tarde en el lago");
+    expect(Array.from(container.querySelectorAll('[role="status"]')).some((item) => item.textContent?.includes("Vínculo actualizado: Recuerdo: Tarde en el lago."))).toBe(true);
   });
   it("publishes a continuation memory with only parentPostId", async () => {
     const { container, create } = await render();
     await field(container, "description", "Hola");
-    await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "Hola", parentPostId: otherPostId });
   });
   it("publishes linked to an activity", async () => {
@@ -378,7 +378,7 @@ describe("PostComposer (link)", () => {
     expect(container.querySelector('button[type="submit"]')?.textContent).toContain("Publicar recuerdo");
     await click(linkButton(container));
     const group = container.querySelector('[role="radiogroup"][aria-label="Vincular a"]')!;
-    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Sin vínculo", "Post", "Actividad"]);
+    expect(Array.from(group.querySelectorAll("label")).map((item) => item.textContent?.trim())).toEqual(["Sin vínculo", "Otro recuerdo", "Actividad"]);
     await click(button(container, "Cancelar"));
     await field(container, "description", "En camino"); await submit(container);
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "En camino", transportId });
@@ -405,7 +405,7 @@ describe("PostComposer (link)", () => {
   it("choosing Post with a preloaded transport drops the transport, announces it, and the POST has the parent and no transport", async () => {
     const { container, create } = await render(`${newPath}?transportId=${transportId}`);
     await field(container, "description", "Hola");
-    await chooseLink(container, "Post", "Otro recuerdo");
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago");
     expect(container.textContent).not.toContain("Vinculado a un transporte");
     expect(Array.from(container.querySelectorAll('[role="status"]')).some((item) => item.textContent?.includes("Un recuerdo continuación no mantiene otro vínculo directo; se quitó el transporte."))).toBe(true);
     await submit(container);
@@ -415,7 +415,7 @@ describe("PostComposer (link)", () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved({ activityId }), parent: null, children: [], rootActivityId: activityId } });
     const { container, update } = await render(editPath, { get });
     expect(container.querySelector("#post-link-summary")?.textContent).toContain("Actividad");
-    await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(update).toHaveBeenCalledExactlyOnceWith(tripId, postId, { parentPostId: otherPostId, activityId: null });
   });
   it("editing a child and removing the link sends parentPostId null", async () => {
@@ -427,19 +427,19 @@ describe("PostComposer (link)", () => {
   it("allows relinking an existing memory without text or location, but not emptying its fields", async () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved({ description: null, mapsUrl: null }), parent: null, children: [], rootActivityId: null } });
     const { container, update } = await render(editPath, { get });
-    await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(update).toHaveBeenCalledExactlyOnceWith(tripId, postId, { parentPostId: otherPostId });
   });
   it("still blocks creating with only a link, with the single missing-content notice", async () => {
     const { container, create } = await render();
-    await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(create).not.toHaveBeenCalled();
     expect(alerts(container).filter((item) => item.textContent?.includes("Escribí un texto o agregá una ubicación."))).toHaveLength(1);
     expect(alerts(container)).toHaveLength(1);
   });
   it("asks for confirmation when cancelling after changing only the link", async () => {
     const { container } = await render();
-    await chooseLink(container, "Post", "Otro recuerdo");
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago");
     await click(button(container, "Cancelar"));
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Descartar cambios");
   });
@@ -453,12 +453,12 @@ describe("PostComposer (link)", () => {
       .mockResolvedValueOnce({ ok: true, value: saved() });
     const { container } = await render(undefined, { create });
     await field(container, "description", "Hola"); await field(container, "mapsUrl", "https://maps.example/x");
-    await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(alerts(container)).toHaveLength(1);
     expect(alerts(container)[0]!.textContent).toBe(message);
     expect(container.querySelector('[data-testid="listing"]')).toBeNull();
     expect(value(container, "description")).toBe("Hola"); expect(value(container, "mapsUrl")).toBe("https://maps.example/x");
-    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Otro recuerdo");
+    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Tarde en el lago");
     expect(document.activeElement).toBe(linkButton(container));
     expect(linkButton(container).getAttribute("aria-describedby")).toContain(alerts(container)[0]!.id);
     await submit(container);
@@ -475,26 +475,26 @@ describe("PostComposer (link)", () => {
   it("clears the link alert when the link changes", async () => {
     const create = vi.fn().mockResolvedValue({ ok: false, error: { kind: "validation", fields: [{ field: "parentPostId", code: "cycle", message: "x" }] } });
     const { container } = await render(undefined, { create });
-    await field(container, "description", "Hola"); await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await field(container, "description", "Hola"); await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     await chooseLink(container, "Sin vínculo");
     expect(alerts(container)).toHaveLength(0);
   });
   it("a 403 on a linked save shows the T65 message and keeps the draft", async () => {
     const create = vi.fn().mockResolvedValue({ ok: false, error: { kind: "forbidden" } });
     const { container } = await render(undefined, { create });
-    await field(container, "description", "Hola"); await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await field(container, "description", "Hola"); await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(container.textContent).toContain("Este recuerdo ya no está disponible para tu cuenta.");
     const link = (label: string) => Array.from(container.querySelectorAll("a")).find((item) => item.textContent === label);
     await click(link("nav-edit")); await click(link("nav-new"));
     expect(value(container, "description")).toBe("Hola");
-    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Otro recuerdo");
+    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Tarde en el lago");
   });
   it("a network error on a linked save keeps the draft and the generic message", async () => {
     const create = vi.fn().mockResolvedValue({ ok: false, error: { kind: "network" } });
     const { container } = await render(undefined, { create });
-    await field(container, "description", "Hola"); await chooseLink(container, "Post", "Otro recuerdo"); await submit(container);
+    await field(container, "description", "Hola"); await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await submit(container);
     expect(alerts(container)[0]?.textContent).toContain("No pudimos guardar el recuerdo");
-    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Otro recuerdo");
+    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Recuerdo: Tarde en el lago");
   });
 });
 
@@ -516,7 +516,7 @@ describe("PostComposer (legacy data, edit preload and history)", () => {
   });
   it("after Aceptar, going back from the composer reaches the listing and not another composer", async () => {
     const { container } = await render([`/trips/${tripId}/memories`, newPath]);
-    await chooseLink(container, "Post", "Otro recuerdo");
+    await chooseLink(container, "Otro recuerdo", "Tarde en el lago");
     expect(container.querySelector('[name="description"]')).not.toBeNull();
     await click(button(container, "atras"));
     expect(container.querySelector('[data-testid="listing"]')).not.toBeNull();
@@ -548,6 +548,16 @@ async function addActivity(container: HTMLElement, values: { title?: string; tim
   await field(container, "durationHours", values.hours ?? "1"); await field(container, "durationMinutes", values.minutes ?? "30");
   await click(button(container, "Aceptar"));
 }
+
+describe("PostComposer (saved link by name)", () => {
+  it("shows the title of the linked activity when editing, and nothing counts as a change", async () => {
+    const get = vi.fn().mockResolvedValue({ ok: true, value: { post: saved({ activityId }), parent: null, children: [], rootActivityId: activityId, rootActivityTitle: "Caminata" } });
+    const { container } = await render(editPath, { get });
+    expect(container.querySelector("#post-link-summary")?.textContent).toBe("Actividad: Caminata");
+    await click(button(container, "Cancelar"));
+    expect(document.body.textContent).not.toContain("Descartar cambios");
+  });
+});
 
 describe("PostComposer (new activity)", () => {
   it("creates the activity from the link area with no mode selector, and shows it in the summary with edit and remove", async () => {
@@ -619,11 +629,11 @@ describe("PostComposer (new activity)", () => {
     await field(container, "title", "No guardar"); await click(button(container, "Cancelar"));
     expect(value(container, "description")).toBe("Hola"); expect(summary(container)).toBe("Sin vínculo");
   });
-  it.each([["Post", "Otro recuerdo", "Recuerdo: Otro recuerdo", { parentPostId: otherPostId }], ["Actividad", "Paseo por el centro", "Actividad: Paseo por el centro — 25 sept, 12:00", { activityId }]])(
+  it.each([["Otro recuerdo", "Tarde en el lago", "Recuerdo: Tarde en el lago", { parentPostId: otherPostId }], ["Actividad", "Paseo por el centro", "Actividad: Paseo por el centro — 25 sept, 12:00", { activityId }]])(
     "choosing an existing %s discards the new activity with a notice and publishes only the link", async (kind, option, label, body) => {
       const { container, create } = await render();
       await field(container, "description", "Hola"); await addActivity(container);
-      await chooseLink(container, kind as "Post" | "Actividad", option);
+      await chooseLink(container, kind as "Otro recuerdo" | "Actividad", option);
       expect(summary(container)).toBe(label);
       expect(button(container, "Quitar actividad nueva")).toBeUndefined();
       expect(Array.from(container.querySelectorAll('[role="status"]')).some((item) => item.textContent?.includes("Se descartó la actividad nueva."))).toBe(true);
@@ -638,7 +648,7 @@ describe("PostComposer (new activity)", () => {
   });
   it("creating the activity replaces the link chosen before and says so", async () => {
     const { container, create } = await render();
-    await field(container, "description", "Hola"); await chooseLink(container, "Post", "Otro recuerdo"); await addActivity(container);
+    await field(container, "description", "Hola"); await chooseLink(container, "Otro recuerdo", "Tarde en el lago"); await addActivity(container);
     expect(summary(container)).toBe("Actividad nueva: Cena · 25/09/2026 12:00 · 1 h 30 min");
     expect(Array.from(container.querySelectorAll('[role="status"]')).some((item) => item.textContent?.includes("Se quitó el vínculo anterior."))).toBe(true);
     create.mockResolvedValue({ ok: true, value: withActivity() });
@@ -885,12 +895,12 @@ describe("PostComposer (new activity)", () => {
 describe("PostComposer (continuation from a memory detail)", () => {
   const detailPath = `/trips/${tripId}/memories/${otherPostId}`;
   const entry = (extra: { search?: string; state?: unknown } = {}) => ({ pathname: newPath, search: extra.search ?? `?parentPostId=${otherPostId}`,
-    state: "state" in extra ? extra.state : { origin: { path: detailPath, label: "recuerdo" }, parentLabel: "Otro recuerdo" } });
+    state: "state" in extra ? extra.state : { origin: { path: detailPath, label: "recuerdo" }, parentLabel: "Tarde en el lago" } });
   const stateOf = (container: HTMLElement, testid: string) => container.querySelector(`[data-testid="${testid}"]`)?.textContent ?? "";
 
   it("preloads the parent as the link with the label sent by the detail", async () => {
     const { container } = await render(entry());
-    expect(summary(container)).toBe("Recuerdo: Otro recuerdo");
+    expect(summary(container)).toBe("Recuerdo: Tarde en el lago");
     expect(container.textContent).not.toContain("Vinculado a un transporte");
   });
   it("shows a neutral label when the detail sent none", async () => {
@@ -913,7 +923,7 @@ describe("PostComposer (continuation from a memory detail)", () => {
   it("lets the parent win over a transport in the same URL", async () => {
     const { container, create } = await render(entry({ search: `?parentPostId=${otherPostId}&transportId=${transportId}` }));
     expect(container.textContent).not.toContain("Vinculado a un transporte");
-    expect(summary(container)).toBe("Recuerdo: Otro recuerdo");
+    expect(summary(container)).toBe("Recuerdo: Tarde en el lago");
     await field(container, "description", "Hola"); await submit(container);
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "Hola", parentPostId: otherPostId });
   });
@@ -934,7 +944,7 @@ describe("PostComposer (continuation from a memory detail)", () => {
     await click(linkButton(container));
     expect(container.querySelector('[role="radiogroup"][aria-label="Vincular a"]')).not.toBeNull();
     await click(button(container, "Cancelar"));
-    expect(summary(container)).toBe("Recuerdo: Otro recuerdo");
+    expect(summary(container)).toBe("Recuerdo: Tarde en el lago");
     await field(container, "description", "Hola"); await submit(container);
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "Hola", parentPostId: otherPostId });
   });
@@ -963,7 +973,7 @@ describe("PostComposer (continuation from a memory detail)", () => {
     const entryFor = (id: string, label: string) => ({ pathname: newPath, search: `?parentPostId=${id}`, state: { origin: { path: `/trips/${tripId}/memories/${id}`, label: "recuerdo" }, parentLabel: label } });
     const detailOf = (id: string) => `/trips/${tripId}/memories/${id}`;
     it("gives each continuation its own draft: a leftover draft of A does not override B", async () => {
-      const { container, create } = await render([entryFor(parentB, "Recuerdo B"), detailOf(parentB), entryFor(otherPostId, "Otro recuerdo")]);
+      const { container, create } = await render([entryFor(parentB, "Recuerdo B"), detailOf(parentB), entryFor(otherPostId, "Tarde en el lago")]);
       await field(container, "description", "texto de A");
       await click(button(document.body, "atras")); await click(button(document.body, "atras"));
       expect(summary(container)).toBe("Recuerdo: Recuerdo B");
@@ -972,11 +982,11 @@ describe("PostComposer (continuation from a memory detail)", () => {
       expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "texto de B", parentPostId: parentB });
     });
     it("keeps the draft of A in its own key when coming back to it", async () => {
-      const { container } = await render([entryFor(parentB, "Recuerdo B"), detailOf(parentB), entryFor(otherPostId, "Otro recuerdo")]);
+      const { container } = await render([entryFor(parentB, "Recuerdo B"), detailOf(parentB), entryFor(otherPostId, "Tarde en el lago")]);
       await field(container, "description", "texto de A");
       await click(button(document.body, "atras")); await click(button(document.body, "atras"));
       await click(button(document.body, "adelante")); await click(button(document.body, "adelante"));
-      expect(summary(container)).toBe("Recuerdo: Otro recuerdo");
+      expect(summary(container)).toBe("Recuerdo: Tarde en el lago");
       expect(value(container, "description")).toBe("texto de A");
     });
     it("a leftover linkless draft does not drop the parent of a continuation", async () => {
@@ -1142,8 +1152,8 @@ describe("PostComposer (share a memory of an activity)", () => {
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "Hola" });
   });
   it("the parent wins over the activity", async () => {
-    const { container, create } = await render(entry({ search: `?parentPostId=${otherPostId}&activityId=${activityId}`, state: { origin, parentLabel: "Otro recuerdo" } }));
-    expect(summary(container)).toBe("Recuerdo: Otro recuerdo");
+    const { container, create } = await render(entry({ search: `?parentPostId=${otherPostId}&activityId=${activityId}`, state: { origin, parentLabel: "Tarde en el lago" } }));
+    expect(summary(container)).toBe("Recuerdo: Tarde en el lago");
     await field(container, "description", "Hola"); await submit(container);
     expect(create).toHaveBeenCalledExactlyOnceWith(tripId, { description: "Hola", parentPostId: otherPostId });
   });

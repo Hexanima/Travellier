@@ -1,5 +1,6 @@
 import { ObjectId as MongoObjectId, type Db } from "mongodb";
 import { createObjectId, err, ok, UnknownError, type ObjectId, type TripBalanceQueryPort, type TripBalanceSnapshot } from "app-domain";
+import { readTripLodgings } from "./trip-lodging-repository.js";
 import { toPostExpense, type PostExpenseDocument } from "./post-expense-store.js";
 
 const id = (value: MongoObjectId): ObjectId => {
@@ -28,7 +29,8 @@ export const createMongoTripBalanceQueryRepository = (database: Db): TripBalance
           .find({ tripId: mongoTripId }, { ...options, projection: { _id: 1 } }).toArray();
         const expenses = posts.length === 0 ? [] : await database.collection<PostExpenseDocument>("postExpenses")
           .find({ tripId: mongoTripId, postId: { $in: posts.map((post) => post._id) } }, options).toArray();
-        return { trip: { id: id(trip._id), expenseMode: trip.expenseMode === "balance" ? "balance" : "register" },
+        const lodgings = await readTripLodgings(database, mongoTripId, session);
+        return { lodgings, trip: { id: id(trip._id), expenseMode: trip.expenseMode === "balance" ? "balance" : "register" },
           memberIds: members.map((member) => id(member.userId)), expenses: expenses.map(toPostExpense) };
       }, { readConcern: { level: "snapshot" }, readPreference: "primary" });
       return ok(snapshot);

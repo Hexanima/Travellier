@@ -17,7 +17,7 @@ afterEach(async () => { await act(async () => roots.splice(0).forEach((root) => 
 const A = itineraryId(1), me = itineraryId(20);
 const storage = () => ({ read: vi.fn().mockResolvedValue({ accessToken: "old", refreshToken: "refresh" }), save: vi.fn().mockResolvedValue(undefined), clear: vi.fn().mockResolvedValue(undefined) });
 const auth = { refresh: vi.fn().mockResolvedValue({ ok: true, value: { accessToken: "access", refreshToken: "refresh" } }) };
-const detail = (id: string) => ({ ok: true as const, value: { id, kind: "member" as const, name: "Patagonia", description: null, primaryDestination: { name: "Córdoba" }, visibility: "private", inviteCode: "ABC123", expenseMode: "register" } });
+const detail = (id: string) => ({ ok: true as const, value: { id, name: "Patagonia", description: null, primaryDestination: { name: "Córdoba" }, inviteCode: "ABC123", expenseMode: "register" } });
 const memberList = (ids: string[]) => ({ ok: true, value: { currentUserId: me, members: ids.map((userId, index) => ({ id: itineraryId(60 + index), userId, name: userId === me ? "Yo" : "Ana", role: "admin", joinedAt: "2026-09-20T10:00:00.000Z" })) } });
 
 function fakeLifecycle() {

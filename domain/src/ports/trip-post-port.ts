@@ -36,6 +36,17 @@ export interface TripPostReadScope {
   listPhotos: (postId: ObjectId) => AsyncResult<PostPhoto[]>;
   /** Photos of any of these posts within this Trip (`tripId` and `postId`), `order` ascending inside each post; the order across posts is the caller's. */
   listPhotosByPosts: (postIds: readonly ObjectId[]) => AsyncResult<PostPhoto[]>;
+  /**
+   * Likes of each of these posts within this Trip, in one aggregation (`postLikes` grouped by `postId`, served by
+   * `postLikes.postId_userId_unique`): a post without likes is absent from the answer, so the caller reads it as 0. Likes of former
+   * members keep counting; `commentLikes` is never part of it.
+   */
+  countPostLikesByPosts: (postIds: readonly ObjectId[]) => AsyncResult<{ postId: ObjectId; count: number }[]>;
+  /**
+   * Comments of each of these posts within this Trip, in one aggregation (`comments` grouped by `postId`, served by
+   * `comments.postId_createdAt`): a post without comments is absent from the answer.
+   */
+  countCommentsByPosts: (postIds: readonly ObjectId[]) => AsyncResult<{ postId: ObjectId; count: number }[]>;
   /** Photo by id whatever its Trip: the caller compares `tripId` with the Trip it authorized. */
   findPhoto: (photoId: ObjectId) => AsyncResult<PostPhoto | undefined>;
   /** Expense of a post of this Trip (1:1 by `postId`); a legacy record has `currency` null. */

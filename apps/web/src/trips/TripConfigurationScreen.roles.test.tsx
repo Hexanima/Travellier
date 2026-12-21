@@ -12,7 +12,7 @@ import { TripConfigurationScreen } from "./TripConfigurationScreen.js";
 const tripId = "507f191e810c19729de860ea";
 const me = "507f1f77bcf86cd799439011";
 const other = "507f1f77bcf86cd799439012";
-const trip = { kind: "member", id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, visibility: "private", expenseMode: "register" };
+const trip = { id: tripId, name: "Patagonia", description: null, primaryDestination: { name: "Bariloche" }, expenseMode: "register" };
 const listing = (role: "admin" | "participant") => ({ ok: true, value: { currentUserId: me, ownerId: other, members: [
   { id: "m1", userId: other, name: "Nico", role: "admin", isOwner: true, joinedAt: "2026-09-24T12:00:00.000Z" },
   { id: "m2", userId: me, name: "Yo", role, isOwner: false, joinedAt: "2026-09-24T12:00:00.000Z" },
@@ -60,19 +60,6 @@ describe("Trip configuration: roles", () => {
     expect(container.textContent).toContain("Configuración guardada");
     expect(container.querySelector('[name="expenseMode"]')).toHaveProperty("value", "balance");
   });
-  it("sends only visibility when only it changed", async () => {
-    const { container, updateConfiguration } = await mount("admin");
-    await change(container, "visibility", "public");
-    await submit(container);
-    expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { visibility: "public" });
-  });
-  it("sends both when both changed", async () => {
-    const { container, updateConfiguration } = await mount("admin");
-    await change(container, "visibility", "public");
-    await change(container, "expenseMode", "balance");
-    await submit(container);
-    expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { visibility: "public", expenseMode: "balance" });
-  });
   it("does not call the API without changes and says so", async () => {
     const { container, updateConfiguration } = await mount("admin");
     await submit(container);
@@ -80,21 +67,14 @@ describe("Trip configuration: roles", () => {
     expect(container.textContent).toContain("No hay cambios para guardar.");
     expect(container.textContent).not.toContain("Configuración guardada");
   });
-  it("participant sees the mode as text with the note and has no mode select", async () => {
+  it("participant sees the mode as text with the note, and nothing to save", async () => {
     const { container } = await mount("participant");
     expect(container.querySelector('[name="expenseMode"]')).toBeNull();
-    expect(container.querySelector('[name="visibility"]')).not.toBeNull();
+    expect(container.querySelector('button[type="submit"], select')).toBeNull();
     expect(container.textContent).toContain("Modo de gastos");
     expect(container.textContent).toContain("Solo registro");
     expect(container.textContent).toContain(note);
     expect(container.textContent).not.toMatch(/pagad|cobrad|liquidad|saldad/i);
-  });
-  it("participant changes visibility and sends only it", async () => {
-    const { container, updateConfiguration } = await mount("participant");
-    await change(container, "visibility", "public");
-    await submit(container);
-    expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { visibility: "public" });
-    expect(container.textContent).toContain("Configuración guardada");
   });
   it("shows the balance mode as text for a participant", async () => {
     const { container } = await mount("participant", { get: vi.fn().mockResolvedValue({ ok: true, value: { ...trip, expenseMode: "balance" } }) });
@@ -119,35 +99,6 @@ describe("Trip configuration: roles", () => {
     expect(container.querySelector('[name="expenseMode"]')).toBeNull();
     expect(container.textContent).toContain("Solo registro");
     expect(container.textContent).toContain(note);
-  });
-  it("a 403 keeps the edited visibility and discards only the pending mode", async () => {
-    const list = vi.fn().mockResolvedValueOnce(listing("admin")).mockResolvedValue(listing("participant"));
-    const update = vi.fn().mockResolvedValue({ ok: false, error: { kind: "forbidden" } });
-    const { container } = await mount("admin", { list, update });
-    await change(container, "visibility", "public");
-    await change(container, "expenseMode", "balance");
-    await submit(container);
-    expect(update).toHaveBeenCalledExactlyOnceWith(tripId, { visibility: "public", expenseMode: "balance" });
-    expect(container.querySelector('[name="visibility"]')).toHaveProperty("value", "public");
-    expect(container.querySelector('[name="expenseMode"]')).toBeNull();
-    expect(container.textContent).toContain("No se guardó ningún cambio.");
-  });
-  it("editing a field clears the «no changes» notice", async () => {
-    const { container } = await mount("admin");
-    await submit(container);
-    expect(container.textContent).toContain("No hay cambios para guardar.");
-    await change(container, "visibility", "public");
-    expect(container.textContent).not.toContain("No hay cambios para guardar.");
-  });
-  it("editing a field clears the permission notice", async () => {
-    const list = vi.fn().mockResolvedValueOnce(listing("admin")).mockResolvedValue(listing("participant"));
-    const update = vi.fn().mockResolvedValue({ ok: false, error: { kind: "forbidden" } });
-    const { container } = await mount("admin", { list, update });
-    await change(container, "expenseMode", "balance");
-    await submit(container);
-    expect(container.textContent).toContain("Ya no tenés permiso");
-    await change(container, "visibility", "public");
-    expect(container.textContent).not.toContain("Ya no tenés permiso");
   });
   it("editing the mode clears the «no changes» notice", async () => {
     const { container } = await mount("admin");

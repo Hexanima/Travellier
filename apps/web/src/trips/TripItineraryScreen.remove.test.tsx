@@ -160,7 +160,7 @@ describe("activity removal from the itinerary", () => {
     expect(postIds(container)).toEqual(before);
     expect(card(container)).toBeNull();
     for (const id of [ROOT, CHILD]) expect(container.querySelector(`[data-itinerary-post="${id}"]`)!.closest(`[data-itinerary-item="${A}"]`)).toBeNull();
-    expect(container.querySelector(`[data-itinerary-post="${CHILD}"]`)!.textContent).toContain("Relacionado con otro post");
+    expect(container.querySelector(`[data-itinerary-post="${CHILD}"]`)!.textContent).toContain("Continúa otro recuerdo");
     expect(container.textContent).toContain("Almuerzo junto al río");
   });
   it("keeps the itinerary in place: no remount, no loading state, no scroll jump, focus not lost to the body", async () => {

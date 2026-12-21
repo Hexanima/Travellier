@@ -29,18 +29,18 @@ const refreshButton = (container: HTMLElement) => Array.from(container.querySele
 const settingsLink = (container: HTMLElement) => container.querySelector<HTMLAnchorElement>(`.trip-shell-header a[href="/trips/${tripId}/config"]`);
 
 describe("TripShell: jerarquía de «Actualizar» (T153)", () => {
-  it("«Actualizar» acompaña el título del viaje y no compite con la fila de pestañas", async () => {
+  it("«Actualizar» es un ícono con nombre accesible, en la fila de arriba del título", async () => {
     const container = await mount(`/trips/${tripId}/itinerary`);
     const button = refreshButton(container)!;
     expect(button.closest(".trip-shell-header")).not.toBeNull();
     expect(button.closest('[role="tabpanel"]')).toBeNull();
     expect(button.classList.contains("trip-shell-refresh")).toBe(true);
-    // Vive en la fila de acciones de la cabecera, debajo del nombre: el nombre del viaje conserva su línea completa. El contrato «sin relleno» y el reparto viven en trip-shell-css.test.ts.
+    // Vive en la fila de «Volver», arriba del nombre: el nombre del viaje conserva su línea completa. El contrato «sin relleno» y el reparto viven en trip-shell-css.test.ts.
     const header = button.closest(".trip-shell-header")!;
     const actions = button.closest(".trip-shell-actions")!;
     expect(actions.parentElement).toBe(header);
-    expect(header.firstElementChild?.tagName).toBe("H1");
-    expect(header.firstElementChild?.nextElementSibling).toBe(actions);
+    expect(header.firstElementChild).toBe(actions);
+    expect(actions.nextElementSibling?.tagName).toBe("H1");
     // La fila de pestañas conserva sus tres controles: nada se suma ni se quita.
     expect(Array.from(container.querySelectorAll('[role="tablist"] [role="tab"]')).map((tab) => tab.textContent)).toEqual(["Itinerario", "Diario", "Grupo"]);
   });
@@ -59,11 +59,10 @@ describe("TripShell: acceso a la configuración (T153)", () => {
     const actions = link.closest(".trip-shell-actions")!;
     expect(link.parentElement).toBe(actions);
     expect(actions.parentElement).toBe(header);
-    // El nombre no comparte fila con ninguna acción: las dos acciones son las únicas hijas de la fila de acciones.
-    expect(Array.from(actions.children).map((item) => item.textContent)).toEqual(["Actualizar", "Configuración"]);
+    // El nombre no comparte fila con ninguna acción: comparten la suya con «Volver».
+    expect(Array.from(actions.children).map((item) => item.textContent)).toEqual(["Volver a mis viajes", "Actualizar", ""]);
     expect(link.classList.contains("trip-shell-settings")).toBe(true);
-    // El nombre accesible dice que la configuración es la del viaje; el texto visible queda contenido en él.
-    expect(link.textContent).toBe("Configuración");
+    // Es un ícono: el nombre accesible dice que la configuración es la del viaje.
     expect(link.getAttribute("aria-label")).toBe("Configuración del viaje");
     expect(link.closest('[role="tabpanel"]')).toBeNull();
     // La fila de pestañas conserva sus tres controles.

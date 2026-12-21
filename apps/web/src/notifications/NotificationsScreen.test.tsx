@@ -111,10 +111,9 @@ describe("NotificationsScreen", () => {
     expect(document.querySelector("li time")!.getAttribute("datetime")).toBe(at);
   });
 
-  it("an empty inbox says so and offers the way back to the Trips", async () => {
+  it("an empty inbox says so (the main bar gives the way to the Trips)", async () => {
     await mount(vi.fn().mockResolvedValue(page([], null)));
     expect(document.body.textContent).toContain("Todavía no tenés avisos");
-    expect(byText("Volver a mis viajes")!.getAttribute("href")).toBe("/trips");
     expect(alerts()).toHaveLength(0);
   });
 

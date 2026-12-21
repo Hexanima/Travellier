@@ -32,6 +32,7 @@ describe("individual activity participation use cases", () => {
       listActivities: async () => domain.ok(plan.map((p) => ({ id: p.id, tripId, scheduledAt: p.scheduledAt, durationMinutes: p.durationMinutes }))),
       listUserParticipations: async (userId) => domain.ok(records.filter((r) => r.tripId === tripId && r.userId === userId)),
       findParticipation: async (value, userId) => domain.ok(records.find((r) => r.tripId === tripId && r.activityId === value && r.userId === userId)),
+      listGoing: async () => domain.ok(records.filter((r) => r.tripId === tripId && r.status === "going").map(({ activityId, userId }) => ({ activityId, userId }))),
       save: async (record) => {
         saves += 1;
         records = records.filter((r) => r.activityId !== record.activityId || r.userId !== record.userId);
@@ -50,6 +51,18 @@ describe("individual activity participation use cases", () => {
     };
   });
   const dependencies = () => ({ participations, createId: () => id(nextId++), now: () => time });
+  const attendance = (authenticatedUserId = actor) => domain.listTripActivityAttendance.execute({ participations }, { tripId, authenticatedUserId });
+  it("lists who goes to each activity and keeps every other answer private", async () => {
+    const record = (n: number, activity: ObjectId, userId: ObjectId, status: ActivityParticipation["status"]): ActivityParticipation =>
+      ({ id: id(n), tripId, activityId: activity, userId, status, updatedAt: initialTime, decisionRequired: null });
+    records = [record(20, activityId, other, "going"), record(21, activityId, actor, "going"), record(22, later, actor, "not_going"), record(23, earlier, other, "pending")];
+    expect(await attendance()).toEqual(domain.ok([{ activityId, userIds: [actor, other] }]));
+  });
+  it("answers a non-member, and a missing Trip, like a Trip that does not exist", async () => {
+    expect(await attendance(foreign)).toMatchObject({ ok: false, error: { tag: "TripNotFoundError" } });
+    tripExists = false;
+    expect(await attendance()).toMatchObject({ ok: false, error: { tag: "TripNotFoundError" } });
+  });
   const request = (status: unknown, extra: Record<string, unknown> = {}, authenticatedUserId = actor) => {
     expect(domain.setTripActivityParticipation).toBeDefined();
     return domain.setTripActivityParticipation.execute(dependencies(), { ...context, authenticatedUserId, status, ...extra });

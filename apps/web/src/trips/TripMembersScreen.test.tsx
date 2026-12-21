@@ -12,8 +12,8 @@ import { TripMembersScreen } from "./TripMembersScreen.js";
 const tripId = "507f191e810c19729de860ea";
 const adminId = "507f1f77bcf86cd799439011";
 const participantId = "507f1f77bcf86cd799439012";
-const trip = { kind: "member", id: tripId, name: "Patagonia", description: null,
-  primaryDestination: { name: "Bariloche" }, visibility: "private", inviteCode: "VIAJE-X7K2",
+const trip = { id: tripId, name: "Patagonia", description: null,
+  primaryDestination: { name: "Bariloche" }, inviteCode: "VIAJE-X7K2",
   expenseMode: "register" };
 const admin = { id: "507f1f77bcf86cd799439013", userId: adminId, name: "Nico", role: "admin", isOwner: true, joinedAt: "2026-09-24T12:00:00.000Z" };
 const participant = { id: "507f1f77bcf86cd799439014", userId: participantId, name: "Ana", role: "participant", isOwner: false, joinedAt: "2026-09-24T13:00:00.000Z" };
@@ -215,17 +215,6 @@ describe("TripMembersScreen", () => {
     const { container, copyText } = await render();
     await act(async () => findButton(container, "Compartir enlace")?.click());
     expect(copyText).toHaveBeenCalledWith("https://api.example.test/invite/VIAJE-X7K2");
-  });
-
-  it("does not expose invitations or administration for a public preview", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: {
-      kind: "public", id: tripId, name: "Patagonia", description: null,
-      primaryDestination: { name: "Bariloche" }, visibility: "public",
-    } });
-    const { container, list } = await render({ get });
-    expect(list).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain("VIAJE-X7K2");
-    expect(findButton(container, "Gestionar")).toBeUndefined();
   });
 
   it("shows a neutral label for members without a name and never exposes their email", async () => {

@@ -34,23 +34,25 @@ describe("App itinerary integration", () => {
     expect(container.textContent).toContain("Paseo por el centro"); expect(get).toHaveBeenCalledExactlyOnceWith(itineraryId(1));
   });
   it("loads the aggregate and each own participation with the restored session", async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: "renewed", refreshToken: "renewed-refresh" })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ itinerary: itineraryFixture() })))
-      .mockImplementation(async () => new Response(JSON.stringify({ participation: null })));
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async (url) => new Response(JSON.stringify(url.endsWith("/refresh") ? { accessToken: "renewed", refreshToken: "renewed-refresh" }
+      : url.endsWith("/itinerary") ? { itinerary: itineraryFixture() }
+        : url.endsWith("/attendance") ? { attendance: [{ activityId: itineraryId(8), userIds: [itineraryId(20)] }] } : { participation: null })));
     vi.stubGlobal("fetch", fetch);
     const container = await render(`/trips/${itineraryId(1)}/itinerary`, { apiBaseUrl: "https://api.example.test", sessionStorage: storage(true) });
     expect(container.textContent).toContain("Paseo por el centro");
-    expect(fetch).toHaveBeenCalledTimes(5); // refresh, itinerary, Trip name (shell heading) and one participation per activity
-    expect(fetch).toHaveBeenNthCalledWith(2, `https://api.example.test/trips/${itineraryId(1)}/itinerary`, expect.objectContaining({
+    expect(container.textContent).toContain("Va Integrante"); expect(container.textContent).toContain("Todavía no va nadie.");
+    // refresh, itinerary, Trip name (shell heading), members, who goes (once) and one participation per activity
+    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith("/attendance"))).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledWith(`https://api.example.test/trips/${itineraryId(1)}/itinerary`, expect.objectContaining({
       method: "GET", headers: { Authorization: "Bearer renewed" },
     }));
-    const participationCalls = fetch.mock.calls.filter(([url]) => (url as string).endsWith("/participation"));
+    const participationCalls = fetch.mock.calls.filter(([url]) => url.endsWith("/participation"));
     expect(participationCalls).toHaveLength(2);
-    participationCalls.forEach(([, request]) => expect(request.headers.Authorization).toBe("Bearer renewed"));
+    participationCalls.forEach(([, request]) => expect((request.headers as Record<string, string>).Authorization).toBe("Bearer renewed"));
   });
   it("returns to login when the itinerary request expires the shared session", async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: "renewed", refreshToken: "renewed-refresh" })))
-      .mockResolvedValueOnce(new Response("{}", { status: 401 }));
+    const fetch = vi.fn(async (url: string) => url.endsWith("/refresh") ? new Response(JSON.stringify({ accessToken: "renewed", refreshToken: "renewed-refresh" })) : new Response("{}", { status: 401 }));
     vi.stubGlobal("fetch", fetch);
     const container = await render(`/trips/${itineraryId(1)}/itinerary`, { apiBaseUrl: "https://api.example.test", sessionStorage: storage(true) });
     expect(container.textContent).toContain("Iniciar sesión"); expect(container.querySelector('[data-itinerary-date]')).toBeNull();
@@ -92,7 +94,7 @@ describe("App itinerary integration", () => {
       } as unknown as ComponentProps<typeof App> };
     };
     const click = (element: Element | null | undefined) => act(async () => element?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
-    it("opens the memory from the activity and «Volver a la actividad» restores the dialog and the focus", async () => {
+    it("opens the memory from the activity and «Volver» restores the dialog and the focus", async () => {
       const { value, props } = wiring();
       const container = await render(`/trips/${itineraryId(1)}/itinerary?activity=${A}`, props);
       await act(async () => { await Promise.resolve(); });
@@ -100,7 +102,7 @@ describe("App itinerary integration", () => {
       expect(row).not.toBeNull();
       await click(row!.querySelector("a"));
       expect(container.querySelector("h1")?.textContent).toBe("Recuerdo");
-      const back = Array.from(container.querySelectorAll("a")).find((item) => item.textContent === "Volver a la actividad");
+      const back = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === "Volver");
       expect(back).toBeDefined();
       await click(back);
       await act(async () => { await Promise.resolve(); });

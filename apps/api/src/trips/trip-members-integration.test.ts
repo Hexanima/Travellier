@@ -70,11 +70,6 @@ describe("local Trip member API", () => {
 
       expect((await fetch(memberUrl)).status).toBe(401);
       expect((await fetch(memberUrl, { headers: outsiderHeaders })).status).toBe(404);
-      const publicTrip = await fetch(`${baseUrl}/trips/${trip.id}/config`, {
-        method: "PATCH", headers: adminHeaders, body: JSON.stringify({ visibility: "public" }),
-      });
-      expect(publicTrip.status).toBe(200);
-      expect((await fetch(memberUrl, { headers: outsiderHeaders })).status).toBe(404);
       const joined = await fetch(`${baseUrl}/trips/join`, {
         method: "POST", headers: participantHeaders, body: JSON.stringify({ code: trip.inviteCode }),
       });

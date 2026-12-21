@@ -293,13 +293,18 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       const created = expectOk(await harness.http(group.admin.token, "POST", "/trips", { name, primaryDestination: "Córdoba" }), 201).json.trip;
       return { id: created.id as string, destinationId: created.primaryDestination.id as string };
     };
-    const directions = () => Array.from(document.querySelectorAll<HTMLElement>(".journey-direction"));
+    const directions = () => Array.from(document.querySelectorAll<HTMLElement>(".journey-direction:not(.journey-lodging)"));
     const openJourney = async (tripId: string) => {
       await open(group.admin, `/trips/${tripId}/journey`);
       await waitFor(() => directions().length === 2, "formularios de transporte");
     };
     const stored = (tripId: string) => harness.db.collection("transports").find({ tripId: new ObjectId(tripId) }).sort({ direction: 1 }).toArray();
     const summary = () => document.querySelector("[data-transport-costs]") as HTMLElement | null;
+    const openExpenses = async (tripId: string) => {
+      await unmountAll();
+      await open(group.admin, `/trips/${tripId}/balance`);
+      await waitFor(() => summary() !== null, "costo de transporte en Gastos");
+    };
     const OUT = ["2099-03-01T08:00:00.000Z", "2099-03-01T10:00:00.000Z"] as const;
     const BACK = ["2099-03-06T18:00:00.000Z", "2099-03-06T20:00:00.000Z"] as const;
     let multi = { id: "", destinationId: "" };
@@ -311,7 +316,10 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       expect(outbound.querySelector('[name="costCurrency"]')).not.toBeNull();
       const fill = async (form: HTMLElement, [departureAt, arrivalAt]: readonly [string, string], cost: string, currency: string) => {
         await type("departurePlace", "EZE", form); await type("arrivalPlace", "COR", form);
-        await type("departureAt", localDateTime(departureAt), form); await type("arrivalAt", localDateTime(arrivalAt), form);
+        for (const [name, at] of [["departureAt", departureAt], ["arrivalAt", arrivalAt]] as const) {
+          const [date, time] = localDateTime(at).split("T") as [string, string];
+          await type(name, date, form); await type(`${name}-time`, time, form);
+        }
         await type("costPerPerson", cost, form);
         if (currency) await type("costCurrency", currency, form);
       };
@@ -334,11 +342,12 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
         { direction: "outbound", costPerPerson: 123.45, costCurrency: "USD" },
         { direction: "return", costPerPerson: 50, costCurrency: "ARS" },
       ]);
-      await waitFor(() => summary()?.querySelector('[data-transport-currency="ARS"]') != null, "totales por moneda");
-      expect(summary()!.textContent).toContain("Total del viaje");
+      expect(summary()).toBeNull();
+      await openExpenses(multi.id);
+      expect(summary()!.textContent).toContain("Transporte");
       expect(summary()!.querySelector('[data-transport-currency="USD"]')!.textContent).toContain(formatCents(12_345, "USD"));
       expect(summary()!.querySelector('[data-transport-currency="ARS"]')!.textContent).toContain(formatCents(5_000, "ARS"));
-      expect(summary()!.textContent).toContain("No es un gasto ni entra en el balance. No se convierten monedas.");
+      expect(summary()!.textContent).not.toContain("No es un gasto");
       expect(summary()!.textContent).not.toContain("Moneda sin indicar");
     });
 
@@ -351,8 +360,7 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       const balance = expectOk(await group.call(group.admin, "GET", `/trips/${multi.id}/balance`)).json;
       expect(JSON.stringify(balance)).not.toContain("USD");
       expect(JSON.stringify(balance)).not.toContain("ARS");
-      await open(group.admin, `/trips/${multi.id}/itinerary`);
-      await waitFor(() => summary() !== null, "total del viaje en el itinerario");
+      await openExpenses(multi.id);
       expect(summary()!.textContent).toContain(formatCents(12_345, "USD"));
       expect(summary()!.textContent).toContain(formatCents(5_000, "ARS"));
       expect(summary()!.textContent).not.toContain("EUR");
@@ -376,10 +384,11 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
     });
 
     it("un registro previo sin moneda se ve como «Moneda sin indicar», no se suma y se corrige eligiendo la moneda", async () => {
-      await openJourney(legacy.id);
-      await waitFor(() => summary()?.textContent?.includes("Moneda sin indicar") === true, "aviso de moneda sin indicar");
+      await openExpenses(legacy.id);
       expect(summary()!.textContent).toContain("Moneda sin indicar: 1 transporte tiene costo sin moneda y no se suma.");
       expect(summary()!.querySelector("[data-transport-currency]")).toBeNull();
+      await unmountAll();
+      await openJourney(legacy.id);
       const [outbound] = directions() as [HTMLElement];
       await waitFor(() => (outbound.querySelector('[name="costPerPerson"]') as HTMLInputElement).value === "200", "costo cargado");
       expect(outbound.textContent).toContain("Moneda sin indicar: este costo se guardó sin moneda. Elegí la moneda para guardar los cambios.");
@@ -393,7 +402,7 @@ describe("T104 grupo, salida/transferencia, moneda de transportes y refresco (cl
       await submit(outbound);
       await waitFor(() => outbound.textContent!.includes("Transporte guardado."), "correccion guardada");
       expect((await stored(legacy.id))[0]).toMatchObject({ costPerPerson: 200, costCurrency: "ARS" });
-      await waitFor(() => summary()?.querySelector('[data-transport-currency="ARS"]') != null, "total ARS");
+      await openExpenses(legacy.id);
       expect(summary()!.querySelector('[data-transport-currency="ARS"]')!.textContent).toContain(formatCents(20_000, "ARS"));
       expect(summary()!.textContent).not.toContain("Moneda sin indicar");
     });

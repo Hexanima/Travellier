@@ -27,8 +27,8 @@ const storage = (session: boolean): NativeSessionStorage => ({
 
 const tripId = "507f191e810c19729de860ea";
 const memberTrip = {
-  kind: "member", id: tripId, name: "Patagonia", description: null,
-  primaryDestination: { name: "Bariloche" }, visibility: "private",
+  id: tripId, name: "Patagonia", description: null,
+  primaryDestination: { name: "Bariloche" },
   expenseMode: "register",
 };
 
@@ -65,19 +65,18 @@ async function render(path: string, session: boolean, trips: Record<string, unkn
 }
 
 describe("App Trip routes", () => {
-  it("edits visibility and expenses without offering a retired voting setting, even for a legacy Trip", async () => {
-    const legacy = await render(`/trips/${tripId}/config`, true, { get: async () => ({ ok: true, value: { ...memberTrip, votingEnabled: true } }) });
+  it("edits the expense mode without offering the retired voting and visibility settings, even for a legacy Trip", async () => {
+    const legacy = await render(`/trips/${tripId}/config`, true, { get: async () => ({ ok: true, value: { ...memberTrip, votingEnabled: true, visibility: "public" } }) });
     expect(legacy.querySelector('[name="votingEnabled"]')).toBeNull();
-    expect(legacy.querySelector('[name="visibility"]')).not.toBeNull();
+    expect(legacy.querySelector('[name="visibility"]')).toBeNull();
     const active = { ...memberTrip };
     const updateConfiguration = vi.fn().mockResolvedValue({ ok: true, value: active });
     const container = await render(`/trips/${tripId}/config`, true, { get: async () => ({ ok: true, value: active }), updateConfiguration }, undefined, adminMembers);
-    expect(container.querySelector('[name="visibility"]')).not.toBeNull();
     expect(container.querySelector('[name="expenseMode"]')).not.toBeNull();
     expect(container.querySelector('[name="votingEnabled"]')).toBeNull();
-    await changeSelect(container, "visibility", "public");
+    await changeSelect(container, "expenseMode", "balance");
     await act(async () => container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(updateConfiguration).toHaveBeenCalledWith(tripId, { visibility: "public" });
+    expect(updateConfiguration).toHaveBeenCalledWith(tripId, { expenseMode: "balance" });
     expect(container.textContent).toContain("Configuración guardada");
   });
   it("connects admin group deletion and reloads My Trips", async () => {
@@ -131,11 +130,6 @@ describe("App Trip routes", () => {
     expect(deleteDestination).toHaveBeenCalledWith(tripId, second.id);
     expect(container.querySelectorAll(".journey-destination")).toHaveLength(1);
   });
-  const publicTrip = {
-    kind: "public", id: tripId, name: "Patagonia", description: "Lagos y senderos",
-    primaryDestination: { name: "Bariloche" }, visibility: "public",
-  };
-
   it("guards the journey route before login", async () => {
     const get = vi.fn();
     const container = await render(`/trips/${tripId}/journey`, false, { get });
@@ -143,122 +137,11 @@ describe("App Trip routes", () => {
     expect(get).not.toHaveBeenCalled();
   });
 
-  it("guards public discovery before login", async () => {
-    const listPublic = vi.fn();
-    const container = await render("/trips/explore", false, { listPublic });
-
-    expect(container.textContent).toContain("Iniciar sesión");
-    expect(listPublic).not.toHaveBeenCalled();
-  });
-
-  it("guards the confirmation route before login", async () => {
-    const get = vi.fn();
-    const joinPublic = vi.fn();
-    const container = await render(`/trips/explore/${tripId}`, false, { get, joinPublic });
-
-    expect(container.textContent).toContain("Iniciar sesión");
-    expect(get).not.toHaveBeenCalled();
-    expect(joinPublic).not.toHaveBeenCalled();
-  });
-
-  it("shows only public Trips and their decision fields in discovery", async () => {
-    const listPublic = vi.fn().mockResolvedValue({ ok: true, value: [
-      publicTrip,
-      { ...publicTrip, id: "507f191e810c19729de860eb", name: "Privado", visibility: "private" },
-    ] });
-    const container = await render("/trips/explore", true, { listPublic });
-
-    expect(listPublic).toHaveBeenCalledOnce();
-    expect(container.textContent).toContain("Patagonia");
-    expect(container.textContent).toContain("Bariloche");
-    expect(container.textContent).toContain("Lagos y senderos");
-    expect(container.textContent).not.toContain("Privado");
-    expect(container.querySelector(`a[href="/trips/explore/${tripId}"]`)).not.toBeNull();
-  });
-
-  it("offers discovery from an empty Trip list", async () => {
-    const list = vi.fn().mockResolvedValue({ ok: true, value: [] });
-    const container = await render("/trips", true, { list });
-
-    expect(container.querySelector('a[href="/trips/explore"]')).not.toBeNull();
-  });
-
-  it("retries a failed discovery request and shows the empty state", async () => {
-    const listPublic = vi.fn()
-      .mockResolvedValueOnce({ ok: false, error: { kind: "network" } })
-      .mockResolvedValueOnce({ ok: true, value: [] });
-    const container = await render("/trips/explore", true, { listPublic });
-
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("No pudimos cargar");
-    await act(async () => Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Reintentar")?.click());
-    expect(listPublic).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain("No hay viajes públicos");
+  it("has no public discovery: the old address leads to My Trips", async () => {
+    const container = await render("/trips/explore", true, { list: vi.fn().mockResolvedValue({ ok: true, value: [] }) });
+    expect(container.querySelector("h1")?.textContent).toBe("Mis viajes");
     expect(container.querySelector('a[href="/trips/join"]')).not.toBeNull();
-  });
-
-  it("shows a public preview before joining, then reloads My Trips", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: publicTrip });
-    const joinPublic = vi.fn().mockResolvedValue({ ok: true, value: { tripId, joined: true } });
-    const list = vi.fn().mockResolvedValue({ ok: true, value: [publicTrip] });
-    const container = await render(`/trips/explore/${tripId}`, true, { get, joinPublic, list });
-
-    expect(get).toHaveBeenCalledWith(tripId);
-    expect(container.textContent).toContain("Patagonia");
-    expect(container.textContent).toContain("Bariloche");
-    expect(container.textContent).toContain("Lagos y senderos");
-    expect(joinPublic).not.toHaveBeenCalled();
-    await act(async () => Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Confirmar unión")?.click());
-    expect(joinPublic).toHaveBeenCalledWith(tripId);
-    expect(list).toHaveBeenCalledOnce();
-    expect(container.textContent).toContain("Mis viajes");
-    expect(container.textContent).toContain("Patagonia");
-  });
-
-  it("does not show a private Trip in the confirmation screen", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: { ...memberTrip, name: "Viaje secreto" } });
-    const joinPublic = vi.fn();
-    const container = await render(`/trips/explore/${tripId}`, true, { get, joinPublic });
-
-    expect(container.textContent).not.toContain("Viaje secreto");
-    expect(container.textContent).toContain("no está disponible");
-    expect(joinPublic).not.toHaveBeenCalled();
-  });
-
-  it("does not offer joining when the user is already a public Trip member", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: { ...memberTrip, visibility: "public" } });
-    const joinPublic = vi.fn();
-    const container = await render(`/trips/explore/${tripId}`, true, { get, joinPublic });
-
-    expect(container.textContent).toContain("Ya sos parte");
-    expect(container.querySelector('a[href="/trips"]')).not.toBeNull();
-    expect(container.querySelector("button")).toBeNull();
-    expect(joinPublic).not.toHaveBeenCalled();
-  });
-
-  it("prevents a second public join while confirmation is pending", async () => {
-    let resolveJoin: (result: unknown) => void = () => undefined;
-    const get = vi.fn().mockResolvedValue({ ok: true, value: publicTrip });
-    const joinPublic = vi.fn(() => new Promise((resolve) => { resolveJoin = resolve; }));
-    const list = vi.fn().mockResolvedValue({ ok: true, value: [publicTrip] });
-    const container = await render(`/trips/explore/${tripId}`, true, { get, joinPublic, list });
-
-    await act(async () => { container.querySelector("button")?.click(); });
-    expect(container.querySelector("button")).toHaveProperty("disabled", true);
-    await act(async () => { container.querySelector("button")?.click(); });
-    expect(joinPublic).toHaveBeenCalledOnce();
-    await act(async () => resolveJoin({ ok: true, value: { tripId, joined: true } }));
-    expect(container.textContent).toContain("Mis viajes");
-  });
-
-  it("handles a Trip made private after preview without showing it again", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: publicTrip });
-    const joinPublic = vi.fn().mockResolvedValue({ ok: false, error: { kind: "not-found" } });
-    const container = await render(`/trips/explore/${tripId}`, true, { get, joinPublic });
-
-    await act(async () => Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Confirmar unión")?.click());
-    expect(container.textContent).not.toContain("Patagonia");
-    expect(container.textContent).toContain("no está disponible");
-    expect(joinPublic).toHaveBeenCalledOnce();
+    expect(container.textContent).not.toContain("Explorar");
   });
   it("lets a signed-in user enter a code and confirms joining before sending it", async () => {
     const joinByCode = vi.fn().mockResolvedValue({ ok: true, value: { tripId, joined: true } });
@@ -343,11 +226,10 @@ describe("App Trip routes", () => {
     const trips = { get, updateConfiguration };
     const first = await render(`/trips/${tripId}/config`, true, trips, undefined, adminMembers);
 
-    expect(first.querySelector('[name="visibility"]')).toHaveProperty("value", "private");
     expect(first.querySelector('[name="votingEnabled"]')).toBeNull();
     expect(first.querySelector('[name="expenseMode"]')).toHaveProperty("value", "register");
     await act(async () => {
-      for (const [name, value] of [["visibility", "public"], ["expenseMode", "balance"]]) {
+      for (const [name, value] of [["expenseMode", "balance"]]) {
         const select = first.querySelector(`[name="${name}"]`) as HTMLSelectElement;
         select.value = value;
         select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -355,27 +237,12 @@ describe("App Trip routes", () => {
     });
     await act(async () => first.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 
-    expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { visibility: "public", expenseMode: "balance" });
+    expect(updateConfiguration).toHaveBeenCalledExactlyOnceWith(tripId, { expenseMode: "balance" });
     expect(first.textContent).toContain("Configuración guardada");
     const second = await render(`/trips/${tripId}/config`, true, trips, undefined, adminMembers);
-    expect(second.querySelector('[name="visibility"]')).toHaveProperty("value", "public");
     expect(second.querySelector('[name="votingEnabled"]')).toBeNull();
     expect(second.querySelector('[name="expenseMode"]')).toHaveProperty("value", "balance");
     expect(get).toHaveBeenCalledTimes(2);
-  });
-
-  it("shows a public preview without editing controls", async () => {
-    const get = vi.fn().mockResolvedValue({ ok: true, value: {
-      kind: "public", id: tripId, name: "Patagonia", description: null,
-      primaryDestination: { name: "Bariloche" }, visibility: "public",
-    } });
-    const updateConfiguration = vi.fn();
-    const container = await render(`/trips/${tripId}/config`, true, { get, updateConfiguration });
-
-    expect(container.textContent).toContain("Patagonia");
-    expect(container.querySelector("form")).toBeNull();
-    expect(container.querySelector('[name="visibility"]')).toBeNull();
-    expect(updateConfiguration).not.toHaveBeenCalled();
   });
 
   it("keeps edited settings after a failed save and offers retry", async () => {
@@ -398,7 +265,7 @@ describe("App Trip routes", () => {
     const get = vi.fn().mockResolvedValue({ ok: true, value: memberTrip });
     const updateConfiguration = vi.fn().mockResolvedValue({ ok: false, error: { kind: "not-found" } });
     const container = await render(`/trips/${tripId}/config`, true, { get, updateConfiguration }, undefined, adminMembers);
-    await changeSelect(container, "visibility", "public");
+    await changeSelect(container, "expenseMode", "balance");
     await act(async () => container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
 
     expect(updateConfiguration).toHaveBeenCalledOnce();
@@ -448,6 +315,7 @@ describe("App Trip routes", () => {
       const container = await render("/trips", true, { list });
       await act(async () => tabButton(container, "Finalizados")?.click());
       expect(getRememberedFilter()).toBe("finished");
+      await act(async () => container.querySelector<HTMLElement>('.bottom-nav a[href="/profile"]')?.click());
       await act(async () => [...container.querySelectorAll("button")].find((button) => button.textContent === "Cerrar sesión")?.click());
       expect(getRememberedFilter()).toBe("active");
     });

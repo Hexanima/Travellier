@@ -6,6 +6,16 @@ import { valid as validParticipation, type ParticipationResponse } from "./trip-
 
 export type PostResponse = { id: string; tripId: string; authorId: string; description: string | null; mapsUrl: string | null;
   activityId: string | null; parentPostId: string | null; transportId: string | null; createdAt: string };
+/**
+ * One memory as the diary lists it (T155): the post plus what its card shows. `cover` is the first photo of the memory with a
+ * short-lived signed URL (null when it has none or the server cannot sign it) and the counters cover likes, comments, the whole chain
+ * under the post and its photos.
+ */
+export type PostCard = PostResponse & {
+  likeCount: number; commentCount: number; descendantCount: number; photoCount: number;
+  rootActivity: { id: string; title: string } | null;
+  cover: { id: string; order: number; url: string; expiresAt: string } | null;
+};
 /** Only content fields: the publication date and the day are decided by the server and can never be sent. */
 export type NewActivityInput = { id?: string; title: string; scheduledAt: string; durationMinutes?: number | null; description?: string | null; mapsUrl?: string | null };
 export type ExpensePaymentRow = { userId: string; unit: "amount" | "percent"; value: number };
@@ -33,12 +43,19 @@ export type SavedExpenseView = SavedExpenseResponse & { payments: ExpensePayment
 export type SavedPost = PostResponse & { activity?: ActivityResponse; participation?: ParticipationResponse | null; expense?: SavedExpenseResponse };
 /** Summary of a chained post: the server sends only these fields for the immediate parent and the direct children. */
 export type PostSummary = { id: string; authorId: string; createdAt: string; description: string | null };
+/**
+ * The immediate parent of the detail (T155): its summary plus its first photo with a signed URL, for the minicard of the memory it
+ * comes from. `thumbnail` is null without photos, without storage, when the server cannot sign it and when it arrives malformed.
+ */
+export type ParentPostSummary = PostSummary & { thumbnail: { id: string; order: number; url: string; expiresAt: string } | null };
 /** `parent` is the immediate parent (null when absent or not visible); `children` are only the direct children, newest first. */
-export type PostDetail = { post: PostResponse; parent: PostSummary | null; children: PostSummary[]; rootActivityId: string | null; expense?: SavedExpenseView;
+export type PostDetail = { post: PostResponse; parent: ParentPostSummary | null; children: PostSummary[]; rootActivityId: string | null;
+  /** Name of that activity; absent when there is none, it was deleted or the server did not send it. */
+  rootActivityTitle?: string; expense?: SavedExpenseView;
   /** The detail carried an expense that could not be read: the rest of the detail is still valid, but the stored lists are unknown. */
   expenseUnreadable?: true };
 export type TripPostApi = {
-  list: (tripId: string) => Promise<TripResult<PostResponse[]>>;
+  list: (tripId: string) => Promise<TripResult<PostCard[]>>;
   get: (tripId: string, postId: string) => Promise<TripResult<PostDetail>>;
   create: (tripId: string, input: PostInput, confirmation?: ParticipationConfirmation) => Promise<TripResult<SavedPost>>;
   update: (tripId: string, postId: string, input: PostInput, confirmation?: ParticipationConfirmation) => Promise<TripResult<SavedPost>>;
@@ -62,10 +79,48 @@ const parsePost = (value: unknown, tripId: string, postId?: string): PostRespons
     activityId: (value.activityId as string | null | undefined) ?? null, parentPostId: (value.parentPostId as string | null | undefined) ?? null,
     transportId: (value.transportId as string | null | undefined) ?? null, createdAt: value.createdAt as string };
 };
+const counter = (value: unknown) => value === undefined ? 0
+  : typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+/** A present cover with a malformed id, order, non-https URL or expiry reads as `undefined`; `parseCard` degrades it to `cover: null`. */
+const parseCover = (value: unknown): PostCard["cover"] | undefined => {
+  if (value === undefined || value === null) return null;
+  if (!record(value) || !id(value.id) || typeof value.order !== "number" || !Number.isInteger(value.order) || value.order < 0 ||
+    typeof value.url !== "string" || !value.url.startsWith("https://") || !timestamp(value.expiresAt)) return undefined;
+  return { id: value.id, order: value.order, url: value.url, expiresAt: value.expiresAt as string };
+};
+/** Strict: a present root activity needs a valid id and a title; the card never shows an invented name. */
+const parseRootActivity = (value: unknown): PostCard["rootActivity"] | undefined => {
+  if (value === undefined || value === null) return null;
+  if (!record(value) || !id(value.id) || typeof value.title !== "string") return undefined;
+  return { id: value.id, title: value.title };
+};
+/**
+ * The card of a listed memory: tolerant with the post itself (as `parsePost`) and with the card fields being absent (0 and null,
+ * so a server without them still lists), strict with any value that is present.
+ */
+const parseCard = (value: unknown, tripId: string): PostCard | undefined => {
+  const post = parsePost(value, tripId);
+  if (post === undefined || !record(value)) return undefined;
+  const likeCount = counter(value.likeCount), commentCount = counter(value.commentCount);
+  const descendantCount = counter(value.descendantCount), photoCount = counter(value.photoCount);
+  // Solo la portada se degrada: una `cover` presente y mal formada se lista como `cover: null`, igual que un recuerdo sin foto o cuyo
+  // servidor no pudo firmarla, asi un unico recuerdo roto no deja el diario entero en pantalla de error. Contadores, ids y `rootActivity`
+  // siguen estrictos: mostrar un numero o un nombre inventado seria peor que fallar.
+  const cover = parseCover(value.cover) ?? null, rootActivity = parseRootActivity(value.rootActivity);
+  if (likeCount === undefined || commentCount === undefined || descendantCount === undefined || photoCount === undefined ||
+    rootActivity === undefined) return undefined;
+  return { ...post, likeCount, commentCount, descendantCount, photoCount, rootActivity, cover };
+};
 /** Strict: a present summary with an invalid id, timestamp or text is a server failure (no content is invented). */
 const parseSummary = (value: unknown): PostSummary | undefined => {
   if (!record(value) || !id(value.id) || !id(value.authorId) || !timestamp(value.createdAt) || !nullableText(value.description)) return undefined;
   return { id: value.id, authorId: value.authorId, createdAt: value.createdAt as string, description: value.description as string | null };
+};
+/** The parent of the detail: strict with the summary (as `parseSummary`) and tolerant with its photo, like the cover of a card. */
+const parseParent = (value: unknown): ParentPostSummary | undefined => {
+  const summary = parseSummary(value);
+  if (summary === undefined) return undefined;
+  return { ...summary, thumbnail: (record(value) ? parseCover(value.thumbnail) : null) ?? null };
 };
 const newestFirst = (a: PostSummary, b: PostSummary) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id);
 type Raw = { ok: true; value: unknown } | { ok: false; error: ApiClientError };
@@ -174,7 +229,7 @@ export const createTripPostApi = (client: Pick<HttpClient, "get" | "post" | "pat
     const result: Raw = await client.get<unknown>(path(tripId));
     if (!result.ok) return failure(result.error);
     if (!record(result.value) || !Array.isArray(result.value.posts)) return server;
-    const posts = result.value.posts.map((item) => parsePost(item, tripId));
+    const posts = result.value.posts.map((item) => parseCard(item, tripId));
     return posts.every((post) => post !== undefined) ? { ok: true, value: posts } : server;
   },
   get: async (tripId, postId) => {
@@ -184,7 +239,7 @@ export const createTripPostApi = (client: Pick<HttpClient, "get" | "post" | "pat
     if (!post || !record(result.value)) return server;
     const rootActivityId = result.value.rootActivityId;
     const rawParent = result.value.parent;
-    const parent = rawParent === undefined || rawParent === null ? null : parseSummary(rawParent);
+    const parent = rawParent === undefined || rawParent === null ? null : parseParent(rawParent);
     const rawChildren = result.value.children ?? [];
     if (parent === undefined || !Array.isArray(rawChildren)) return server;
     const children = rawChildren.map(parseSummary);
@@ -192,6 +247,7 @@ export const createTripPostApi = (client: Pick<HttpClient, "get" | "post" | "pat
     const rawExpense = result.value.expense;
     const expense = rawExpense === undefined ? undefined : parseExpenseView(rawExpense, tripId, postId);
     return { ok: true, value: { post, parent, children: children.sort(newestFirst), rootActivityId: id(rootActivityId) ? rootActivityId : null,
+      ...(id(rootActivityId) && typeof result.value.rootActivityTitle === "string" && result.value.rootActivityTitle.trim() !== "" ? { rootActivityTitle: result.value.rootActivityTitle } : {}),
       ...(expense ? { expense } : {}), ...(rawExpense !== undefined && !expense ? { expenseUnreadable: true as const } : {}) } };
   },
   create: async (tripId, input, confirmation) => single(await client.post<unknown>(path(tripId), body(input, confirmation, "create")), tripId, undefined, input.newActivity !== undefined, carriesExpense(input)),

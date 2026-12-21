@@ -42,8 +42,9 @@ describe("local Trip API", () => {
     try {
       const created = await fetch(`${baseUrl}/trips`, { method: "POST", headers, body: JSON.stringify({ name: "Patagonia", primaryDestination: "Bariloche" }) });
       expect(created.status).toBe(201);
-      const response = await created.json() as { trip: { id: string; inviteCode: string; primaryDestination: { name: string }; visibility: string } };
-      expect(response.trip).toMatchObject({ name: "Patagonia", primaryDestination: { name: "Bariloche" }, visibility: "private" });
+      const response = await created.json() as { trip: { id: string; inviteCode: string; primaryDestination: { name: string } } };
+      expect(response.trip).toMatchObject({ name: "Patagonia", primaryDestination: { name: "Bariloche" } });
+      expect(response.trip).not.toHaveProperty("visibility");
       expect(response.trip.inviteCode).toMatch(/^VIAJE-[A-Z0-9]+$/);
       expect(await database.collection("tripMembers").findOne({ tripId: new ObjectId(response.trip.id), userId: new ObjectId(actor.value) })).toMatchObject({ role: "admin" });
 
@@ -53,59 +54,25 @@ describe("local Trip API", () => {
       expect((await fetch(`${baseUrl}/trips`, { headers: outsiderHeaders })).status).toBe(200);
       expect(await (await fetch(`${baseUrl}/trips`, { headers: outsiderHeaders })).json()).toEqual({ trips: [] });
       expect((await fetch(`${baseUrl}/trips/${response.trip.id}`, { headers: outsiderHeaders })).status).toBe(404);
-      expect((await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers: outsiderHeaders, body: JSON.stringify({ visibility: "public" }) })).status).toBe(404);
+      expect((await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers: outsiderHeaders, body: JSON.stringify({ expenseMode: "balance" }) })).status).toBe(404);
 
-      const updated = await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers, body: JSON.stringify({ visibility: "public", expenseMode: "balance" }) });
+      const updated = await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers, body: JSON.stringify({ expenseMode: "balance" }) });
       expect(updated.status).toBe(200);
-      expect(await updated.json()).toMatchObject({ trip: { visibility: "public", expenseMode: "balance" } });
+      expect(await updated.json()).toMatchObject({ trip: { expenseMode: "balance" } });
       const fetched = await fetch(`${baseUrl}/trips/${response.trip.id}`, { headers });
-      expect(await fetched.json()).toMatchObject({ trip: { visibility: "public", expenseMode: "balance" } });
+      expect(await fetched.json()).toMatchObject({ trip: { expenseMode: "balance" } });
 
-      const publicResponse = await fetch(`${baseUrl}/trips/${response.trip.id}`, { headers: outsiderHeaders });
-      expect(publicResponse.status).toBe(200);
-      expect(await publicResponse.json()).toEqual({
-        trip: {
-          id: response.trip.id,
-          name: "Patagonia",
-          description: null,
-          visibility: "public",
-          primaryDestination: { name: "Bariloche" },
-        },
-      });
+      // The public Trips are gone: nobody lists them nor joins without an invitation, not even one that was left as public.
+      await database.collection("trips").updateOne({ _id: new ObjectId(response.trip.id) }, { $set: { visibility: "public" } });
+      expect((await fetch(`${baseUrl}/trips/${response.trip.id}`, { headers: outsiderHeaders })).status).toBe(404);
+      expect((await fetch(`${baseUrl}/trips/public`, { headers: outsiderHeaders })).ok).toBe(false);
+      expect((await fetch(`${baseUrl}/trips/${response.trip.id}/join`, { method: "POST", headers: outsiderHeaders })).status).toBe(404);
+      expect((await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers, body: JSON.stringify({ visibility: "private" }) })).status).toBe(400);
+      expect(await database.collection("tripMembers").countDocuments({ tripId: new ObjectId(response.trip.id) })).toBe(1);
 
-      const another = await fetch(`${baseUrl}/trips`, { method: "POST", headers, body: JSON.stringify({ name: "Privado", primaryDestination: "Ushuaia" }) });
-      expect(another.status).toBe(201);
-      const privateTrip = (await another.json() as { trip: { id: string } }).trip;
-      expect((await fetch(`${baseUrl}/trips/public`)).status).toBe(401);
-      const publicList = await fetch(`${baseUrl}/trips/public`, { headers: outsiderHeaders });
-      expect(publicList.status).toBe(200);
-      expect(await publicList.json()).toEqual({ trips: [{
-        id: response.trip.id,
-        name: "Patagonia",
-        description: null,
-        visibility: "public",
-        primaryDestination: { name: "Bariloche" },
-      }] });
-
-      const joinUrl = `${baseUrl}/trips/${response.trip.id}/join`;
-      expect((await fetch(joinUrl, { method: "POST" })).status).toBe(401);
-      expect((await fetch(`${baseUrl}/trips/not-an-id/join`, { method: "POST", headers: outsiderHeaders })).status).toBe(400);
-      expect((await fetch(`${baseUrl}/trips/${privateTrip.id}/join`, { method: "POST", headers: outsiderHeaders })).status).toBe(404);
-      const joined = await fetch(joinUrl, { method: "POST", headers: outsiderHeaders });
-      expect(joined.status).toBe(200);
+      const joined = await fetch(`${baseUrl}/trips/join`, { method: "POST", headers: outsiderHeaders, body: JSON.stringify({ code: response.trip.inviteCode }) });
       expect(await joined.json()).toEqual({ tripId: response.trip.id, joined: true });
-      const duplicate = await fetch(joinUrl, { method: "POST", headers: outsiderHeaders });
-      expect(await duplicate.json()).toEqual({ tripId: response.trip.id, joined: false });
-      const joinedTripList = await fetch(`${baseUrl}/trips`, { headers: outsiderHeaders });
-      expect(joinedTripList.status).toBe(200);
-      expect(await joinedTripList.json()).toMatchObject({ trips: [{ id: response.trip.id, name: "Patagonia" }] });
-      expect(await database.collection("tripMembers").findOne({ tripId: new ObjectId(response.trip.id), userId: new ObjectId(outsider.value) }))
-        .toMatchObject({ role: "participant" });
-      expect(await database.collection("tripMembers").countDocuments({ tripId: new ObjectId(response.trip.id), userId: new ObjectId(outsider.value) })).toBe(1);
-
-      expect((await fetch(`${baseUrl}/trips/${response.trip.id}/config`, { method: "PATCH", headers, body: JSON.stringify({ visibility: "private" }) })).status).toBe(200);
-      expect(await (await fetch(`${baseUrl}/trips/public`, { headers: outsiderHeaders })).json()).toEqual({ trips: [] });
-      expect((await fetch(joinUrl, { method: "POST", headers: outsiderHeaders })).status).toBe(404);
+      expect((await fetch(`${baseUrl}/trips/${response.trip.id}`, { headers: outsiderHeaders })).status).toBe(200);
     } finally {
       await new Promise<void>((resolve, reject) => localApi.app.close((error) => error === undefined ? resolve() : reject(error)));
       await localApi.close();
@@ -143,7 +110,7 @@ describe("local Trip API", () => {
         { tripId: tripOid, userId: admin, role: "admin", joinedAt: new Date() },
         { tripId: tripOid, userId: participant, role: "participant", joinedAt: new Date() },
       ]);
-      const stored = () => database.collection("trips").findOne({ _id: tripOid }, { projection: { expenseMode: 1, visibility: 1 } });
+      const stored = () => database.collection("trips").findOne({ _id: tripOid }, { projection: { expenseMode: 1 } });
 
       expect((await patch(trip.id, ownerH, { expenseMode: "balance" })).status).toBe(200);
       expect(await stored()).toMatchObject({ expenseMode: "balance" });
@@ -154,10 +121,6 @@ describe("local Trip API", () => {
       const forbidden = await patch(trip.id, participantH, { expenseMode: "balance" });
       expect(forbidden.status).toBe(403);
       expect(await stored()).toEqual(before);
-      expect((await patch(trip.id, participantH, { visibility: "public", expenseMode: "balance" })).status).toBe(403);
-      expect(await stored()).toEqual(before);
-      expect((await patch(trip.id, participantH, { visibility: "public" })).status).toBe(200);
-      expect(await stored()).toMatchObject({ expenseMode: "register", visibility: "public" });
       expect((await patch(trip.id, outsiderH, { expenseMode: "balance" })).status).toBe(404);
       expect(await stored()).toMatchObject({ expenseMode: "register" });
 

@@ -205,8 +205,10 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
     it("el aviso de un integrante nuevo abre el grupo y el de un recuerdo nuevo abre su detalle, con vuelta a los avisos", async () => {
       const mate = expectOk(await group.call(group.admin, "POST", `${trip()}/posts`, { description: "Mate del paseo", activityId: almuerzo }), 201).json.post.id as string;
       await noticeCenter(group.owner);
-      await waitForText("Se sumó un integrante nuevo");
-      await waitForText("Hay un recuerdo nuevo");
+      // Los avisos traen solo ids: los nombres salen de lo que el titular puede leer de su viaje.
+      await waitForText("se sumó al viaje");
+      await waitForText("publicó un recuerdo");
+      await waitForText("«Mate del paseo»");
       await clickLink("Ver integrantes");
       await waitFor(() => currentPath() === members(), "grupo");
       await waitForText("Miembros e invitación");
@@ -216,7 +218,8 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
       await clickLink("Abrir recuerdo");
       await waitFor(() => currentPath() === `${trip()}/memories/${mate}`, "detalle del recuerdo");
       await waitForText("Mate del paseo");
-      expect(linkByText("Volver a avisos")).toBeDefined();
+      await click(button("Volver"), "volver a avisos");
+      await waitFor(() => currentPath() === "/notifications", "avisos");
     });
   });
 
@@ -265,7 +268,7 @@ describe("T104 permisos, sesion vencida, avisos y zonas horarias (cliente conect
       await waitFor(() => document.querySelector('.activity-dialog [name="title"]') !== null, "formulario de edicion");
       // El formulario muestra la hora local del mismo instante.
       expect((document.querySelector('.activity-dialog [name="time"]') as HTMLInputElement).value).toBe(localTime(madrugada));
-      expect((document.querySelector('.activity-dialog [name="date"]') as HTMLInputElement).value).toBe(day);
+      expect((document.querySelector('.activity-dialog [name="date"]') as HTMLInputElement).value).toBe(day.split("-").reverse().join("/"));
       await type("title", "Madrugada larga", document.querySelector(".activity-dialog")!);
       await submit(document.querySelector(".activity-dialog")!);
       await waitForText("Actividad guardada.");

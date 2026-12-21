@@ -45,7 +45,7 @@ describe("Mongo Trip management repository", () => {
     const createdAt = new Date("2026-09-24T12:00:00.000Z");
     return {
       trip: {
-        id: tripId, name: "Patagonia", description: null, visibility: "private", inviteCode: code,
+        id: tripId, name: "Patagonia", description: null, inviteCode: code,
         expenseMode: "register", ownerId: creatorId, createdBy: creatorId, createdAt,
       },
       creatorMembership: {
@@ -102,77 +102,52 @@ describe("Mongo Trip management repository", () => {
     expect(await repository.listForMember(domainId(owner))).toMatchObject({ ok: true, value: [{ id: ownTrip.trip.id }] });
   });
 
-  it("returns a limited public preview to a non-member", async () => {
-    const repository = createMongoTripManagementRepository(database);
-    const input = record();
-    input.trip.visibility = "public";
-    expect(await repository.createWithAdminAndDestination(input)).toMatchObject({ ok: true });
-
-    const outsider = domainId(new ObjectId());
-    expect(await repository.findByIdForViewer(input.trip.id, outsider)).toEqual({
-      ok: true,
-      value: {
-        id: input.trip.id,
-        name: "Patagonia",
-        description: null,
-        visibility: "public",
-        primaryDestination: { name: "Bariloche" },
-      },
-    });
-    expect(await repository.listForMember(outsider)).toEqual({ ok: true, value: [] });
-    expect(await repository.findByIdForViewer(input.trip.id, input.trip.createdBy)).toMatchObject({
-      ok: true,
-      value: { inviteCode: input.trip.inviteCode, ownerId: input.trip.ownerId, createdBy: input.trip.createdBy },
-    });
-  });
-
-  it("exposes the owner to members in the detail and in the listing, but never in the public preview", async () => {
+  it("exposes the owner to members in the detail and in the listing, and hides a Trip left as public from anybody else", async () => {
     const repository = createMongoTripManagementRepository(database);
     const creator = new ObjectId();
     const input = record("VIAJE-OWN1", creator);
-    input.trip.visibility = "public";
     await repository.createWithAdminAndDestination(input);
-    await database.collection("trips").updateOne({ _id: new ObjectId(input.trip.id) }, { $set: { ownerId: new ObjectId() } });
+    await database.collection("trips").updateOne({ _id: new ObjectId(input.trip.id) }, { $set: { ownerId: new ObjectId(), visibility: "public" } });
     const stored = await database.collection("trips").findOne({ _id: new ObjectId(input.trip.id) });
     const ownerHex = (stored!.ownerId as ObjectId).toHexString();
 
     expect(await repository.findByIdForViewer(input.trip.id, domainId(creator))).toMatchObject({ ok: true, value: { ownerId: ownerHex, createdBy: input.trip.createdBy } });
     expect(await repository.listForMember(domainId(creator))).toMatchObject({ ok: true, value: [{ ownerId: ownerHex }] });
-    const preview = await repository.findByIdForViewer(input.trip.id, domainId(new ObjectId()));
-    expect(preview).toMatchObject({ ok: true });
-    expect(preview.ok && preview.value).not.toHaveProperty("ownerId");
-    const publicList = await repository.listPublic();
-    expect(publicList.ok && publicList.value[0]).not.toHaveProperty("ownerId");
+    expect(await repository.findByIdForViewer(input.trip.id, domainId(new ObjectId()))).toEqual({ ok: true, value: undefined });
   });
 
-  it("fails explicitly, without fallback to createdBy or writes, when a stored trip has no ownerId", async () => {
+  it("fails explicitly in the detail, without fallback to createdBy or writes, when a stored trip has no ownerId", async () => {
     const repository = createMongoTripManagementRepository(database);
     const creator = new ObjectId();
     const input = record("VIAJE-OWN2", creator);
     await repository.createWithAdminAndDestination(input);
     await database.collection("trips").updateOne({ _id: new ObjectId(input.trip.id) }, { $unset: { ownerId: "" } });
     expect(await repository.findByIdForViewer(input.trip.id, domainId(creator))).toMatchObject({ ok: false, error: { tag: "UnknownError" } });
-    expect(await repository.listForMember(domainId(creator))).toMatchObject({ ok: false, error: { tag: "UnknownError" } });
     expect(await database.collection("trips").findOne({ _id: new ObjectId(input.trip.id) })).not.toHaveProperty("ownerId");
   });
 
-  it("lists only public trips with decision fields", async () => {
+  it.each([
+    ["missing", { $unset: { ownerId: "" } }],
+    ["null", { $set: { ownerId: null } }],
+  ])("lists the other trips and logs the id when a stored trip has a %s ownerId", async (_case, change) => {
     const repository = createMongoTripManagementRepository(database);
-    expect(repository.listPublic).toBeTypeOf("function");
-    const first = record("VIAJE-PUBLIC1");
-    first.trip.visibility = "public";
-    const second = record("VIAJE-PRIVATE");
-    const third = record("VIAJE-PUBLIC2");
-    third.trip.visibility = "public";
-    third.trip.createdAt = new Date("2026-09-25T12:00:00.000Z");
-    await repository.createWithAdminAndDestination(first);
-    await repository.createWithAdminAndDestination(second);
-    await repository.createWithAdminAndDestination(third);
-
-    expect(await repository.listPublic()).toEqual({ ok: true, value: [
-      { id: third.trip.id, name: "Patagonia", description: null, visibility: "public", primaryDestination: { name: "Bariloche" } },
-      { id: first.trip.id, name: "Patagonia", description: null, visibility: "public", primaryDestination: { name: "Bariloche" } },
-    ] });
+    const creator = new ObjectId();
+    const healthy = record("VIAJE-OWN3", creator);
+    const broken = record("VIAJE-OWN4", creator);
+    await repository.createWithAdminAndDestination(healthy);
+    await repository.createWithAdminAndDestination(broken);
+    const brokenId = new ObjectId(broken.trip.id);
+    await database.collection("trips").updateOne({ _id: brokenId }, change);
+    const before = await database.collection("trips").findOne({ _id: brokenId });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const listed = await repository.listForMember(domainId(creator));
+      expect(listed.ok && listed.value.map((trip) => trip.id)).toEqual([healthy.trip.id]);
+      expect(log.mock.calls).toEqual([["Trip document without ownerId", { tripId: broken.trip.id }]]);
+    } finally {
+      log.mockRestore();
+    }
+    expect(await database.collection("trips").findOne({ _id: brokenId })).toEqual(before);
   });
 
   it("updates configuration only when the user is a member", async () => {
@@ -180,9 +155,9 @@ describe("Mongo Trip management repository", () => {
     const input = record();
     await repository.createWithAdminAndDestination(input);
     const outsider = domainId(new ObjectId());
-    expect(await repository.updateConfigurationForMember(input.trip.id, outsider, { visibility: "public" })).toEqual({ ok: true, value: undefined });
-    expect(await repository.updateConfigurationForMember(input.trip.id, input.trip.createdBy, { visibility: "public", expenseMode: "balance" })).toMatchObject({
-      ok: true, value: { visibility: "public", expenseMode: "balance" },
+    expect(await repository.updateConfigurationForMember(input.trip.id, outsider, { expenseMode: "balance" })).toEqual({ ok: true, value: undefined });
+    expect(await repository.updateConfigurationForMember(input.trip.id, input.trip.createdBy, { expenseMode: "balance" })).toMatchObject({
+      ok: true, value: { expenseMode: "balance" },
     });
   });
 
@@ -196,10 +171,8 @@ describe("Mongo Trip management repository", () => {
     const before = await database.collection("trips").findOne({ _id: tripId });
 
     expect(await repository.updateConfigurationForMember(input.trip.id, domainId(participant), { expenseMode: "balance" })).toEqual({ ok: true, value: undefined });
-    expect(await repository.updateConfigurationForMember(input.trip.id, domainId(participant), { visibility: "public", expenseMode: "balance" })).toEqual({ ok: true, value: undefined });
     expect(await database.collection("trips").findOne({ _id: tripId })).toEqual(before);
 
-    expect(await repository.updateConfigurationForMember(input.trip.id, domainId(participant), { visibility: "public" })).toMatchObject({ ok: true, value: { visibility: "public" } });
     expect(await repository.updateConfigurationForMember(input.trip.id, input.trip.createdBy, { expenseMode: "balance" })).toMatchObject({ ok: true, value: { expenseMode: "balance" } });
   });
 

@@ -81,9 +81,9 @@ describe("App activity integration", () => {
     const patch = fetch.mock.calls.find(([, request]) => request?.method === "PATCH")!;
     expect(JSON.parse(patch[1].body)).toEqual({ durationMinutes: 90 });
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"]`)?.textContent).toContain("Duración 1 h 30 min");
+    expect(container.querySelector(`[data-itinerary-item="${itineraryId(8)}"]`)?.textContent).toContain("1 h 30 min");
     await click(container, "Paseo por el centro");
-    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("Duración: 1 h 30 min");
+    expect(container.querySelector('[role="dialog"]')?.textContent).toContain("1 h 30 min");
   });
   it("redirects to login when the shared session expires during creation", async () => {
     const fetch = vi.fn().mockImplementation(async (url: string, request: RequestInit) => {
@@ -141,7 +141,7 @@ describe("App activity integration", () => {
       expect(modal()).toBe(false); expect(posts(fetch)).toHaveLength(1);
       for (const [name, value] of [["title", "Museo nuevo"], ["durationHours", "1"], ["durationMinutes", "30"]]) expect(container.querySelector(`[name="${name}"]`)).toHaveProperty("value", value);
       expect(container.querySelector('[name="time"]')).toHaveProperty("value", toLocalDateTime("2026-09-25T13:30:00.000Z", Intl.DateTimeFormat().resolvedOptions().timeZone).slice(11));
-      expect(container.querySelector('[name="date"]')).toHaveProperty("value", "2026-09-25");
+      expect(container.querySelector('[name="date"]')).toHaveProperty("value", "25/09/2026");
       expect(container.textContent).not.toContain("Actividad guardada"); expect(container.querySelector(`[data-itinerary-item="${itineraryId(30)}"]`)).toBeNull();
     });
     it("confirming resends the exact snapshot and the 201 leaves the card with Voy without an extra participation read", async () => {
